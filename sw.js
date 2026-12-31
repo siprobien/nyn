@@ -1,5 +1,5 @@
 // Guarda la aplicación en el teléfono para abrirla sin internet
-const CACHE = 'acuses-v1';
+const CACHE = 'acuses-v2';
 const ARCHIVOS = ['./', 'index.html', 'acuses.html', ...[
   'html5-qrcode.min.js', 'qrcode.min.js', 'tesseract.min.js', 'worker.min.js',
   'tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js', 'eng.traineddata.gz'

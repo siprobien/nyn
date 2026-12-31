@@ -85,6 +85,9 @@ header h1{margin:8px 0}
 #ficha-tutor{border-top-color:#960018}
 #camFolio:not(.usado){background:transparent;color:var(--tinta)}
 #estado{flex:1 0 100%;margin:0;font-size:.8rem;font-weight:700}
+#aviso.reposo{background:var(--papel);box-shadow:none}
+#aviso:empty::before{content:none}
+.barra #sesion{flex:0 0 52px;filter:grayscale(1);opacity:.6}
 </style>
 </head>
 <body>
@@ -106,10 +109,10 @@ header h1{margin:8px 0}
 <nav id="pestanas" aria-label="Personas del folio"></nav>
 <div class="par" id="par"></div>
 <div class="acciones barra">
-  <p id="estado"></p>
   <p id="aviso" role="status"></p>
   <button class="principal" id="guardar">Guardar registro</button>
   <button id="limpiar">Limpiar formulario</button>
+  <button type="button" id="sesion" aria-label="Estado de la sesión: pendiente">🔒</button>
 </div>
 <h2>Registros guardados</h2>
 <div id="lista"></div>
@@ -145,7 +148,15 @@ let activa = 'tutor', serie = 0;
 let registros = [], camara = null;
 try { registros = JSON.parse(localStorage.getItem(CLAVE_DB)) || []; } catch(e) {}
 
-const aviso = t => $('aviso').textContent = t;
+let mensaje = '', sinConexionLista = false;
+const aviso = t => { mensaje = t; estado(); };
+function estado() {
+  const n = registros.filter(r => r.envio !== 'ENVIADO').length;
+  const base = mensaje || (sinConexionLista ? 'LISTO PARA CAPTURAR' : 'PREPARANDO, NO SALGAS AÚN');
+  $('aviso').textContent = `${base} · ${navigator.onLine ? '' : 'SIN CONEXIÓN · '}${n} PENDIENTES`;
+  $('aviso').classList.toggle('reposo', !mensaje);
+}
+$('sesion').onclick = () => aviso('INICIO DE SESIÓN PENDIENTE');
 function preguntar(texto) {
   $('preguntaTexto').textContent = texto;
   $('pregunta').showModal();
@@ -188,23 +199,33 @@ function sugerir(p, valor) {
   const sel = $(`${p}-par`);
   if (!sel.dataset.manual) sel.value = valor;
 }
-// Apellidos, sexo y diferencia de edad; siempre es solo una sugerencia
+const PARIENTES = [['Hijo','Hija'],['Hermano','Hermana'],['Medio hermano','Media hermana'],['Nieto','Nieta'],['Sobrino','Sobrina'],['Primo','Prima'],['Sin parentesco','Sin parentesco'],['Otro','Otro']];
+function parentescoDe(p) {
+  const sel = $(`${p}-par`);
+  if (!sel.value) return '';
+  return sel.value === 'Otro' ? $(`${p}-otro`).value.trim() : sel.options[sel.selectedIndex].text;
+}
+// Sugerencia según apellidos, sexo y edad; siempre se puede cambiar
+function proponer(p) {
+  const [a1, a2, n1, n2] = [val('tutor','paterno'), val('tutor','materno'), val(p,'paterno'), val(p,'materno')];
+  const sexo = val('tutor','sexo'), mayor = edad(val('tutor','nacimiento')), menor = edad(val(p,'nacimiento'));
+  if (!a1 || !n1 || mayor === null || menor === null || (a1 === n1 && a2 === n2)) return '';
+  const d = mayor - menor;
+  if (a1 === n1) return sexo === 'HOMBRE' && d >= 15 ? (d > 45 ? 'Nieto' : 'Hijo') : '';
+  if (a1 === n2 && d >= 15) return d > 45 ? 'Nieto' : sexo === 'MUJER' ? 'Hijo' : 'Sobrino';
+  return a2 && a2 === n2 && d < 30 ? 'Medio hermano' : '';
+}
 function inferir() {
-  const sexo = val('tutor','sexo'), apellido = val('tutor','paterno');
-  const mayor = edad(val('tutor','nacimiento'));
-  const base = sexo === 'MUJER' ? 'Madre' : sexo === 'HOMBRE' ? 'Padre' : 'Tutor';
-  let conDatos = 0, hijos = 0;
+  const sexo = val('tutor','sexo');
+  let hijos = 0, otros = 0;
   menores().forEach(p => {
-    if (!val(p,'curp')) return;
-    conDatos++;
-    const menor = edad(val(p,'nacimiento'));
-    const coincide = apellido && apellido === val(p, sexo === 'MUJER' ? 'materno' : 'paterno');
-    const hijo = base !== 'Tutor' && coincide && mayor !== null && menor !== null && mayor - menor >= 15;
-    if (hijo) hijos++;
-    sugerir(p, hijo ? (val(p,'sexo') === 'MUJER' ? 'Hija' : 'Hijo') : 'A cargo');
+    const sel = $(`${p}-par`), f = val(p,'sexo') === 'MUJER' ? 1 : 0;
+    PARIENTES.forEach((x, i) => sel.options[i+1].text = x[f]);
+    if (!sel.dataset.manual) sel.value = proponer(p);
+    $(`${p}-otro`).hidden = sel.value !== 'Otro';
+    if (sel.value === 'Hijo') hijos++; else if (sel.value) otros++;
   });
-  const solo = !conDatos && mayor !== null && mayor >= 18 && mayor <= 60;
-  sugerir('tutor', hijos || solo ? base : 'Tutor');
+  $('tutor-par').value = otros ? 'Tutor' : hijos ? (sexo === 'MUJER' ? 'Madre' : 'Padre') : '';
   pintarPestanas();
 }
 function mostrar(p) {
@@ -216,21 +237,23 @@ function pintarPestanas() {
   $('pestanas').textContent = '';
   Object.keys(PERSONAS).forEach(p => {
     const nombre = $(`${p}-nombres`).value.trim();
-    const b = boton(nombre ? `${nombre} - ${$(`${p}-par`).value}` : PERSONAS[p], () => mostrar(p));
+    const b = boton(nombre ? `${nombre} - ${parentescoDe(p) || '¿?'}` : PERSONAS[p], () => mostrar(p));
     b.type = 'button';
     if (p === activa) b.className = 'activa';
     $('pestanas').append(b);
   });
-  $('pestanas').append(boton('+ Menor', () => { const p = 'm' + (++serie); crear(p); mostrar(p); }));
+  $('pestanas').append(boton('+ Menor', () => { const p = 'm' + (++serie); crear(p); mostrar(p); inferir(); }));
 }
 function crear(p) {
   const tutor = p === 'tutor';
-  PERSONAS[p] = tutor ? 'Autoridad' : 'Menor';
+  PERSONAS[p] = tutor ? 'Responsable' : 'Menor';
   crudo[p] = '';
-  const opciones = (tutor ? ['Madre','Padre','Tutor'] : ['Hijo','Hija','A cargo']).map(o => `<option>${o}</option>`).join('');
+  const opciones = tutor ? '<option value="">Se define con el menor</option><option>Madre</option><option>Padre</option><option>Tutor</option>'
+    : '<option value="">Elige parentesco</option>' + PARIENTES.map(x => `<option value="${x[0]}">${x[0]}</option>`).join('');
   $('par').insertAdjacentHTML('beforeend', `
   <fieldset id="ficha-${p}" style="--c:var(--${tutor ? 'tutor' : 'nino'})">
-    <label>Parentesco<select id="${p}-par">${opciones}</select></label>
+    <label>Parentesco<select id="${p}-par" ${tutor ? 'disabled' : ''}>${opciones}</select></label>
+    ${tutor ? '' : `<input id="${p}-otro" placeholder="Escribe el parentesco" aria-label="Otro parentesco" hidden>`}
     <div data-grupo>
     <div class="opciones"><button type="button" data-op="0" class="activa">ESCANEAR</button><button type="button" data-op="1">SUBIR FOTO</button><button type="button" data-op="2">LECTOR USB</button></div>
     <div data-panel="0" class="acciones"><button type="button" id="${p}-cam">Escanear con cámara</button></div>
@@ -242,7 +265,10 @@ function crear(p) {
     </details>
     ${tutor ? '' : `<div class="acciones"><button type="button" id="${p}-quitar">Quitar este menor</button></div>`}
   </fieldset>`);
-  $(`${p}-par`).onchange = e => { e.target.dataset.manual = '1'; pintarPestanas(); };
+  if (!tutor) {
+    $(`${p}-par`).onchange = e => { e.target.dataset.manual = '1'; inferir(); };
+    $(`${p}-otro`).oninput = pintarPestanas;
+  }
   $(`ficha-${p}`).addEventListener('input', e => {
     if (/-(paterno|materno|nombres|sexo|nacimiento|curp)$/.test(e.target.id)) inferir();
   });
@@ -282,8 +308,8 @@ function leer(p, texto) {
   $(`${p}-qr`).value = crudo[p];
   marcar();
   const años = edad(val(p,'nacimiento'));
-  if (p === 'tutor' && años !== null && años < 18) return aviso('Esta persona es menor de edad y no puede ser la autoridad.');
-  if (p !== 'tutor' && años >= 18) return aviso('Esta persona es mayor de edad y no puede registrarse como menor.');
+  if (p === 'tutor' && años !== null && años < 18) return aviso('Esta persona es menor de edad y no puede ser la responsable.');
+  if (p !== 'tutor' && años >= 4) return aviso('EL MENOR YA CUMPLIÓ 4 AÑOS, NO SE PUEDE REGISTRAR');
   aviso(`QR de ${PERSONAS[p]} capturado. Revisa los datos.`);
 }
 
@@ -434,6 +460,7 @@ function nuevas() {
   $('par').textContent = '';
   for (const p in PERSONAS) { delete PERSONAS[p]; delete crudo[p]; }
   crear('tutor');
+  crear('m' + (++serie));
   mostrar('tutor');
 }
 
@@ -457,7 +484,7 @@ $('guardar').onclick = async () => {
   if (!/^[A-Z0-9-]+$/.test(folio)) return aviso('Captura el folio con letras, números o guiones, sin espacios.');
   if (registros.some(x => String(x.folio).toUpperCase() === folio)) return aviso('Ese folio ya está registrado.');
   const r = {folio, inicio, escaneo, municipio: $('municipio').value, id_captura: crypto.randomUUID(), envio: 'PENDIENTE', parentesco: $('tutor-par').value, ninos: []};
-  if (!crudo.tutor) { mostrar('tutor'); return aviso('Falta escanear la CURP de la autoridad.'); }
+  if (!crudo.tutor) { mostrar('tutor'); return aviso('Falta escanear la CURP de la responsable.'); }
   const curps = new Set();
   for (const p in PERSONAS) {
     const datos = {qr: crudo[p]};
@@ -471,21 +498,24 @@ $('guardar').onclick = async () => {
     if (curps.has(datos.curp)) return falla('Esta CURP está repetida en el folio.');
     curps.add(datos.curp);
     if (p === 'tutor') {
-      if (años < 18) return falla('La autoridad debe ser mayor de edad.');
+      if (años < 18) return falla('La responsable debe ser mayor de edad.');
       r.tutor = datos;
     } else {
-      if (años >= 18) return falla('El menor debe tener menos de 18 años.');
+      if (años >= 4) return falla('EL MENOR YA CUMPLIÓ 4 AÑOS, NO SE PUEDE REGISTRAR');
+      if (!parentescoDe(p)) return falla('Elige o escribe el parentesco del menor.');
       if (registros.some(x => ninos(x).some(n => n.curp === datos.curp))) return falla('Este menor ya está en otro folio.');
-      r.ninos.push({...datos, parentesco: $(`${p}-par`).value});
+      r.ninos.push({...datos, parentesco: parentescoDe(p), esHijo: $(`${p}-par`).value === 'Hijo'});
     }
   }
+  if (!r.ninos.length) return aviso('AGREGA AL MENOS UN MENOR');
+  if (r.ninos.some(n => n.esHijo) && r.ninos.some(n => !n.esHijo)) return aviso('NO MEZCLES HIJOS CON MENORES BAJO TUTELA: USA FOLIOS DISTINTOS');
   const resumen = personas(r).map(([rol, d]) => `${d.nombres} - ${rol}`).join('\n');
-  if (!await preguntar(`Folio ${folio}\n${resumen}${r.ninos.length ? '' : '\n(Sin menores)'}\n\n¿Guardar? Después no podrás agregar menores aquí.`)) return;
+  if (!await preguntar(`Folio ${folio}\n${resumen}${r.parentesco === 'Tutor' ? '\n\nTUTOR: VERIFICA LA CARTA CUSTODIA' : ''}\n\n¿Guardar? Después no podrás agregar menores aquí.`)) return;
   r.fecha_captura = new Date().toISOString();
   registros.push(r);
   const ok = persistir();
-  limpiar(); pintar();
-  aviso(ok ? `Folio ${folio} guardado. Pendiente de envío.` : 'Registro añadido, pero el navegador no permitió guardarlo. Se perderá al cerrar.');
+  limpiar(); pintar(); scrollTo(0, 0);
+  aviso(ok ? `FOLIO ${folio} GUARDADO` : 'Registro añadido, pero el navegador no permitió guardarlo. Se perderá al cerrar.');
 };
 
 function celda(fila, contenido) {
@@ -549,7 +579,7 @@ function pintar() {
   $('cabeza').innerHTML = '<tr>' + COLUMNAS.map(t => `<th>${t}</th>`).join('') + '</tr>';
   $('cuerpo').textContent = '';
   if (!registros.length) {
-    $('cuerpo').innerHTML = `<tr><td colspan="${COLUMNAS.length}">Aún no hay registros. Escanea la CURP de la autoridad y guarda.</td></tr>`;
+    $('cuerpo').innerHTML = `<tr><td colspan="${COLUMNAS.length}">Aún no hay registros. Escanea la CURP de la responsable y guarda.</td></tr>`;
   }
   registros.forEach(r => {
     personas(r).forEach(([rol, persona], i) => {
@@ -567,11 +597,6 @@ function pintar() {
   });
 }
 const ruta = archivo => new URL('librerias/' + archivo, location.href).href;
-let sinConexionLista = false;
-function estado() {
-  const n = registros.filter(r => r.envio !== 'ENVIADO').length;
-  $('estado').textContent = `${navigator.onLine ? 'CON CONEXIÓN' : 'SIN CONEXIÓN'} · ${n} PENDIENTES · ${sinConexionLista ? 'LISTO PARA USAR SIN CONEXIÓN' : 'PREPARANDO, NO SALGAS AÚN'}`;
-}
 addEventListener('online', estado);
 addEventListener('offline', estado);
 try { $('municipio').value = localStorage.getItem('municipio') || ''; } catch(e) {}
