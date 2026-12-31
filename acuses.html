@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REGISTRO DE ACUSES</title>
+<style>
+:root{--fondo:#eef3f2;--papel:#fff;--tinta:#17302d;--linea:#b9cac6;--tutor:#1f5c73;--nino:#a3346b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.4 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:16px}
+h1{font-size:1.6rem}
+.par{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+fieldset{background:var(--papel);border:1px solid var(--linea);border-top:6px solid var(--c);border-radius:6px;margin:0;min-width:0}
+legend{font-weight:700;color:var(--c);background:var(--papel);padding:0 8px}
+label{display:block;font-size:.85rem;margin-top:8px}
+input,select{width:100%;padding:8px;font:inherit;border:1px solid var(--linea);border-radius:4px}
+button{font:inherit;padding:9px 14px;border:1px solid var(--tinta);border-radius:4px;background:var(--papel);color:var(--tinta);cursor:pointer}
+.principal{background:var(--tinta);color:#fff}
+[hidden]{display:none!important}
+.acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#aviso{min-height:1.4em;font-weight:600}
+.tabla{overflow-x:auto;background:var(--papel);border:1px solid var(--linea)}
+table{border-collapse:collapse;width:100%;font-size:.85rem;white-space:nowrap}
+th,td{border:1px solid var(--linea);padding:6px 8px;text-align:left}
+dialog{width:min(420px,94vw);border:1px solid var(--linea);border-radius:8px}
+input,select,button{min-height:46px}
+input[type=file]{font-size:.85rem}
+summary{cursor:pointer;padding:12px 0;font-weight:600}
+.folio{background:var(--papel);border:1px solid var(--linea);border-radius:6px;padding:12px;margin-bottom:16px}
+#folio{font-size:1.5rem;font-weight:700}
+#vista{max-width:100%;max-height:140px;margin-top:8px}
+.barra{position:sticky;bottom:0;background:var(--fondo);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+.barra button{flex:1}
+@media(max-width:700px){
+main{padding:10px}
+.par{grid-template-columns:1fr}
+fieldset .acciones>*{flex:1 1 100%}
+}
+.lleno{background:#fff6a8}
+button.usado,input[type=file].usado{background:#2e7d52;border-color:#2e7d52;color:#fff;border-radius:4px}
+#caja i{position:absolute;width:30px;height:30px;display:flex;touch-action:none}
+#caja i::after{content:"";width:13px;height:13px;border:2px solid #ffd400;filter:drop-shadow(0 0 1px #000)}
+[data-h*=w]{left:-2px;justify-content:flex-start}
+[data-h*=e]{right:-2px;justify-content:flex-end}
+[data-h*=n]{top:-2px;align-items:flex-start}
+[data-h*=s]{bottom:-2px;align-items:flex-end}
+[data-h=n],[data-h=s]{left:calc(50% - 15px);justify-content:center}
+[data-h=e],[data-h=w]{top:calc(50% - 15px);align-items:center}
+#lista{display:none}
+#lista>details{background:var(--papel);border:1px solid var(--linea);border-radius:6px;margin-bottom:10px}
+#lista summary{padding:14px}
+#lista .detalle{padding:0 14px 14px}
+#lista p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:6px 0;border-bottom:1px solid var(--fondo);overflow-wrap:anywhere}
+#lista h3{margin:14px 0 4px}
+@media(max-width:700px){#lista{display:block}.tabla{display:none}}
+#dlgFolio{width:96vw;max-width:640px;padding:8px}
+#marco{display:block;position:relative;width:100%;height:60vh;overflow:hidden;background:#000}
+#video,#fija{width:100%;height:100%}
+#video{object-fit:cover}
+#fija{object-fit:contain}
+#video[hidden],#fija[hidden]{display:none}
+#lugar,#localidad{font-weight:700}
+#pestanas{display:flex;gap:4px;overflow-x:auto;margin-top:16px}
+#pestanas button{flex:none;border-radius:8px 8px 0 0}
+#pestanas button.activa{background:var(--tinta);color:#fff}
+#par{display:block}
+.opciones{display:flex;gap:6px;border-bottom:3px solid var(--tinta);margin:12px 0 8px}
+.opciones button{flex:1;padding:6px;font-size:.85rem;border-radius:4px 4px 0 0}
+.opciones button.activa{background:#0a5596;border-color:#0a5596;color:#fff}
+.boton{display:inline-block;margin:8px 0;padding:11px 14px;border:1px solid var(--tinta);border-radius:4px;background:var(--papel);font-size:1rem;cursor:pointer}
+.boton:has(.usado){background:#2e7d52;color:#fff}
+#aviso,#pregunta{background:#fff176;color:#000;text-transform:uppercase;font-weight:700;border:0;box-shadow:0 4px 14px #0006}
+.barra{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;padding:6px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--linea)}
+#aviso{flex:1 0 100%;margin:0;padding:8px 10px;font-size:.85rem}
+#aviso:empty{background:var(--papel);box-shadow:none}
+#aviso:empty::before{content:"Listo para capturar"}
+body{padding-bottom:170px}
+#pregunta p{white-space:pre-line}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 16px}
+header h1{margin:8px 0}
+#inicio{margin-left:auto;font-weight:700}
+#pestanas button{text-transform:uppercase}
+#pestanas button.activa{background:#960018;border-color:#960018;color:#fff}
+#ficha-tutor{border-top-color:#960018}
+#camFolio:not(.usado){background:transparent;color:var(--tinta)}
+#estado{flex:1 0 100%;margin:0;font-size:.8rem;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<header><h1>REGISTRO DE ACUSES</h1><time id="inicio"></time></header>
+<p>Escanea el QR de la CURP de cada persona. Puedes usar la cámara, una foto o un lector USB.</p>
+<section class="folio">
+  <label>Municipio de captura<select id="municipio"><option value="">Elige el municipio</option><option>Acaponeta</option><option>Ahuacatlán</option><option>Amatlán de Cañas</option><option>Bahía de Banderas</option><option>Compostela</option><option>Del Nayar</option><option>Huajicori</option><option>Ixtlán del Río</option><option>Jala</option><option>La Yesca</option><option>Rosamorada</option><option>Ruíz</option><option>San Blas</option><option>San Pedro Lagunillas</option><option>Santa María del Oro</option><option>Santiago Ixcuintla</option><option>Tecuala</option><option>Tepic</option><option>Tuxpan</option><option>Xalisco</option></select></label>
+  <div data-grupo>
+  <div class="opciones"><button type="button" data-op="0" class="activa">ESCANEAR FOLIO</button><button type="button" data-op="1">SUBIR FOLIO</button></div>
+  <label for="folio">Folio</label>
+  <input id="folio" autocapitalize="characters" autocomplete="off" placeholder="Escríbelo o toma una foto">
+  <div data-panel="0" class="acciones"><button type="button" class="principal" id="camFolio">Escanear folio con cámara</button></div>
+  <div data-panel="1" hidden><label class="boton">Elegir foto del folio<input type="file" id="fotoFolio" accept="image/*" hidden></label></div>
+  </div>
+  <img id="vista" alt="Foto del folio" hidden>
+  <p>Escaneo del folio: <b id="escaneo">Sin escaneo</b></p>
+</section>
+<nav id="pestanas" aria-label="Personas del folio"></nav>
+<div class="par" id="par"></div>
+<div class="acciones barra">
+  <p id="estado"></p>
+  <p id="aviso" role="status"></p>
+  <button class="principal" id="guardar">Guardar registro</button>
+  <button id="limpiar">Limpiar formulario</button>
+</div>
+<h2>Registros guardados</h2>
+<div id="lista"></div>
+<div class="tabla"><table><thead id="cabeza"></thead><tbody id="cuerpo"></tbody></table></div>
+</main>
+
+<dialog id="camara"><div id="lector"></div><button id="cerrarCam">Cerrar cámara</button></dialog>
+<dialog id="pregunta"><p id="preguntaTexto"></p><div class="acciones"><button class="principal" id="si">Aceptar</button><button id="no">Cancelar</button></div></dialog>
+<dialog id="verQR"><div id="imagenQR"></div><p id="textoQR" style="word-break:break-all"></p><button onclick="verQR.close()">Cerrar</button></dialog>
+<div id="oculto" hidden></div>
+<dialog id="dlgFolio">
+  <p>Arrastra el recuadro para moverlo, o sus cuadros para cambiar el tamaño.</p>
+  <div style="text-align:center">
+    <div id="marco" >
+      <video id="video" autoplay playsinline muted></video>
+      <img id="fija" alt="Foto por recortar" hidden>
+      <div id="caja" style="position:absolute;border:2px dashed #ffd400;box-shadow:0 0 0 999px #0007;touch-action:none;cursor:move"><i data-h="n"></i><i data-h="s"></i><i data-h="e"></i><i data-h="w"></i><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div>
+    </div>
+  </div>
+  <div class="acciones"><button class="principal" id="capturar">Leer folio</button><button id="cancelarFolio">Cancelar</button></div>
+</dialog>
+
+<script src="librerias/html5-qrcode.min.js"></script>
+<script src="librerias/qrcode.min.js"></script>
+<script src="librerias/tesseract.min.js"></script>
+<script>
+const CAMPOS = [['curp','CURP'],['paterno','Apellido paterno'],['materno','Apellido materno'],['nombres','Nombre(s)'],['sexo','Sexo'],['nacimiento','Fecha de nacimiento'],['entidad','Entidad de nacimiento'],['clave','Clave / código final']];
+const PERSONAS = {}; // pestañas abiertas: tutor y menores
+const CLAVE_DB = 'registrosQR';
+const $ = id => document.getElementById(id);
+const crudo = {};
+let activa = 'tutor', serie = 0;
+let registros = [], camara = null;
+try { registros = JSON.parse(localStorage.getItem(CLAVE_DB)) || []; } catch(e) {}
+
+const aviso = t => $('aviso').textContent = t;
+function preguntar(texto) {
+  $('preguntaTexto').textContent = texto;
+  $('pregunta').showModal();
+  return new Promise(resolver => {
+    const fin = r => { $('pregunta').close(); resolver(r); };
+    $('si').onclick = () => fin(true);
+    $('no').onclick = () => fin(false);
+    $('pregunta').oncancel = e => { e.preventDefault(); fin(false); };
+  });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-op]');
+  if (!b) return;
+  const grupo = b.closest('[data-grupo]');
+  grupo.querySelectorAll('[data-op]').forEach(x => x.classList.toggle('activa', x === b));
+  grupo.querySelectorAll('[data-panel]').forEach(x => x.hidden = x.dataset.panel !== b.dataset.op);
+});
+const fecha = iso => iso ? new Date(iso).toLocaleString('es-MX', {dateStyle:'short', timeStyle:'medium'}) : 'Sin escaneo';
+let inicio, escaneo = '';
+function iniciar() {
+  inicio = new Date().toISOString();
+  escaneo = '';
+  $('inicio').textContent = fecha(inicio);
+  $('escaneo').textContent = fecha(escaneo);
+}
+iniciar();
+const COLUMNAS = ['Folio','Tipo','Inicio del formulario','Escaneo del folio','Municipio','Envío',...CAMPOS.map(c => c[1]),'QR','Acción'];
+
+const normal = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+const menores = () => Object.keys(PERSONAS).filter(p => p !== 'tutor');
+const val = (p, k) => normal($(`${p}-${k}`).value);
+function edad(texto) {
+  const m = texto.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return null;
+  const hoy = new Date();
+  const falta = hoy.getMonth() + 1 < +m[2] || (hoy.getMonth() + 1 === +m[2] && hoy.getDate() < +m[1]);
+  return hoy.getFullYear() - m[3] - (falta ? 1 : 0);
+}
+function sugerir(p, valor) {
+  const sel = $(`${p}-par`);
+  if (!sel.dataset.manual) sel.value = valor;
+}
+// Apellidos, sexo y diferencia de edad; siempre es solo una sugerencia
+function inferir() {
+  const sexo = val('tutor','sexo'), apellido = val('tutor','paterno');
+  const mayor = edad(val('tutor','nacimiento'));
+  const base = sexo === 'MUJER' ? 'Madre' : sexo === 'HOMBRE' ? 'Padre' : 'Tutor';
+  let conDatos = 0, hijos = 0;
+  menores().forEach(p => {
+    if (!val(p,'curp')) return;
+    conDatos++;
+    const menor = edad(val(p,'nacimiento'));
+    const coincide = apellido && apellido === val(p, sexo === 'MUJER' ? 'materno' : 'paterno');
+    const hijo = base !== 'Tutor' && coincide && mayor !== null && menor !== null && mayor - menor >= 15;
+    if (hijo) hijos++;
+    sugerir(p, hijo ? (val(p,'sexo') === 'MUJER' ? 'Hija' : 'Hijo') : 'A cargo');
+  });
+  const solo = !conDatos && mayor !== null && mayor >= 18 && mayor <= 60;
+  sugerir('tutor', hijos || solo ? base : 'Tutor');
+  pintarPestanas();
+}
+function mostrar(p) {
+  activa = p;
+  for (const q in PERSONAS) $(`ficha-${q}`).hidden = q !== p;
+  pintarPestanas();
+}
+function pintarPestanas() {
+  $('pestanas').textContent = '';
+  Object.keys(PERSONAS).forEach(p => {
+    const nombre = $(`${p}-nombres`).value.trim();
+    const b = boton(nombre ? `${nombre} - ${$(`${p}-par`).value}` : PERSONAS[p], () => mostrar(p));
+    b.type = 'button';
+    if (p === activa) b.className = 'activa';
+    $('pestanas').append(b);
+  });
+  $('pestanas').append(boton('+ Menor', () => { const p = 'm' + (++serie); crear(p); mostrar(p); }));
+}
+function crear(p) {
+  const tutor = p === 'tutor';
+  PERSONAS[p] = tutor ? 'Autoridad' : 'Menor';
+  crudo[p] = '';
+  const opciones = (tutor ? ['Madre','Padre','Tutor'] : ['Hijo','Hija','A cargo']).map(o => `<option>${o}</option>`).join('');
+  $('par').insertAdjacentHTML('beforeend', `
+  <fieldset id="ficha-${p}" style="--c:var(--${tutor ? 'tutor' : 'nino'})">
+    <label>Parentesco<select id="${p}-par">${opciones}</select></label>
+    <div data-grupo>
+    <div class="opciones"><button type="button" data-op="0" class="activa">ESCANEAR</button><button type="button" data-op="1">SUBIR FOTO</button><button type="button" data-op="2">LECTOR USB</button></div>
+    <div data-panel="0" class="acciones"><button type="button" id="${p}-cam">Escanear con cámara</button></div>
+    <div data-panel="1" hidden><label class="boton">Elegir foto del QR<input type="file" accept="image/*" id="${p}-foto" hidden></label></div>
+    <div data-panel="2" hidden><label>Lector USB o texto del QR (termina con Enter)<input id="${p}-qr" autocomplete="off"></label></div>
+    </div>
+    <details id="${p}-datos"><summary>Ver y editar datos</summary>
+    ${CAMPOS.map(([k,t]) => `<label>${t}<input id="${p}-${k}" autocomplete="off"></label>`).join('')}
+    </details>
+    ${tutor ? '' : `<div class="acciones"><button type="button" id="${p}-quitar">Quitar este menor</button></div>`}
+  </fieldset>`);
+  $(`${p}-par`).onchange = e => { e.target.dataset.manual = '1'; pintarPestanas(); };
+  $(`ficha-${p}`).addEventListener('input', e => {
+    if (/-(paterno|materno|nombres|sexo|nacimiento|curp)$/.test(e.target.id)) inferir();
+  });
+  $(`${p}-qr`).onkeydown = e => { if (e.key === 'Enter') leer(p, e.target.value); };
+  $(`${p}-cam`).onclick = e => { e.target.classList.add('usado'); escanear(p); };
+  $(`${p}-foto`).onchange = async e => {
+    const i = e.target, foto = i.files[0];
+    if (!foto) return;
+    i.classList.add('usado');
+    try { leer(p, await new Html5Qrcode('oculto').scanFile(foto, false)); }
+    catch(err) { aviso('No se encontró un QR en la foto. Toma otra más cercana y con buena luz.'); }
+    i.value = '';
+  };
+  if (!tutor) $(`${p}-quitar`).onclick = async () => {
+    if (crudo[p] && !await preguntar('¿Quitar a este menor?')) return;
+    delete PERSONAS[p]; delete crudo[p];
+    $(`ficha-${p}`).remove();
+    mostrar('tutor'); inferir();
+  };
+}
+
+// Formato: CURP|(anterior)|paterno|materno|nombres|sexo|fecha|entidad|clave|
+function leer(p, texto) {
+  if (!PERSONAS[p]) return;
+  const d = texto.trim().split('|').map(s => s.trim());
+  const s = d.findIndex(x => /^(HOMBRE|MUJER|NO BINARIO)$/i.test(x));
+  if (s < 4 || d[0].length !== 18) {
+    aviso(`El QR de ${PERSONAS[p]} no tiene el formato de CURP esperado. Vuelve a escanearlo.`);
+    return;
+  }
+  const v = [d[0].toUpperCase(), d[s-3], d[s-2], d[s-1], d[s], d[s+1], d[s+2], d[s+3]];
+  CAMPOS.forEach(([k], i) => $(`${p}-${k}`).value = v[i] || '');
+  crudo[p] = texto.trim();
+  $(`${p}-datos`).open = true;
+  delete $(`${p}-par`).dataset.manual;
+  inferir();
+  $(`${p}-qr`).value = crudo[p];
+  marcar();
+  const años = edad(val(p,'nacimiento'));
+  if (p === 'tutor' && años !== null && años < 18) return aviso('Esta persona es menor de edad y no puede ser la autoridad.');
+  if (p !== 'tutor' && años >= 18) return aviso('Esta persona es mayor de edad y no puede registrarse como menor.');
+  aviso(`QR de ${PERSONAS[p]} capturado. Revisa los datos.`);
+}
+
+async function cerrarCamara() {
+  const c = camara; camara = null;
+  $('camara').close();
+  if (c) try { await c.stop(); c.clear(); } catch(e) {}
+}
+
+async function escanear(p) {
+  $('camara').showModal();
+  camara = new Html5Qrcode('lector');
+  try {
+    await camara.start({facingMode:'environment'}, {fps:10, qrbox:250},
+      texto => { if (camara) { cerrarCamara(); leer(p, texto); } });
+  } catch(e) {
+    cerrarCamara();
+    aviso('No se pudo abrir la cámara. Revisa el permiso o sube una foto del QR.');
+  }
+}
+$('cerrarCam').onclick = cerrarCamara;
+$('camara').oncancel = e => { e.preventDefault(); cerrarCamara(); };
+
+async function leerFolio(imagen) {
+  $('vista').src = imagen;
+  $('vista').hidden = false;
+  $('folio').value = '';
+  escaneo = '';
+  $('escaneo').textContent = fecha(escaneo);
+  aviso('Leyendo el folio…');
+  try {
+    const lector = await Tesseract.createWorker('eng', 1, {workerBlobURL:false, workerPath:ruta('worker.min.js'), corePath:ruta(''), langPath:ruta('')});
+    await lector.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-', tessedit_pageseg_mode:'7'});
+    let {data} = await lector.recognize(imagen);
+    if (!data.text.trim()) { // segundo intento sin suponer una sola línea
+      await lector.setParameters({tessedit_pageseg_mode:'6'});
+      ({data} = await lector.recognize(imagen));
+    }
+    await lector.terminate();
+    const folio = data.text.replace(/\s+/g, '').toUpperCase();
+    $('folio').value = folio;
+    escaneo = folio ? new Date().toISOString() : '';
+    $('escaneo').textContent = fecha(escaneo);
+    aviso(folio ? `Folio leído: ${folio}. Revisa en especial O y 0, I y 1.` : 'No se leyó el folio. Ajusta el recuadro o escríbelo.');
+    marcar();
+  } catch(err) {
+    aviso('No se pudo leer la imagen. Revisa tu conexión o escribe el folio.');
+  }
+}
+
+// Posición y tamaño del recuadro, en porcentaje de la imagen
+const caja = {x:10, y:40, w:80, h:20};
+let flujo = null, arrastre = null;
+function dibujarCaja() {
+  Object.assign($('caja').style, {left:caja.x+'%', top:caja.y+'%', width:caja.w+'%', height:caja.h+'%'});
+}
+const limitar = (v, min, max) => Math.min(Math.max(v, min), max);
+$('caja').onpointerdown = e => {
+  const punto = e.target.closest('[data-h]');
+  arrastre = {x:e.clientX, y:e.clientY, c:{...caja}, h: punto ? punto.dataset.h : ''};
+  $('caja').setPointerCapture(e.pointerId);
+};
+$('caja').onpointermove = e => {
+  if (!arrastre) return;
+  const r = $('marco').getBoundingClientRect(), {c, h} = arrastre;
+  const dx = (e.clientX - arrastre.x) / r.width * 100;
+  const dy = (e.clientY - arrastre.y) / r.height * 100;
+  if (!h) {
+    caja.x = limitar(c.x + dx, 0, 100 - c.w);
+    caja.y = limitar(c.y + dy, 0, 100 - c.h);
+  } else {
+    let izq = c.x, der = c.x + c.w, arr = c.y, aba = c.y + c.h;
+    if (h.includes('w')) izq = limitar(izq + dx, 0, der - 15);
+    if (h.includes('e')) der = limitar(der + dx, izq + 15, 100);
+    if (h.includes('n')) arr = limitar(arr + dy, 0, aba - 8);
+    if (h.includes('s')) aba = limitar(aba + dy, arr + 8, 100);
+    Object.assign(caja, {x:izq, y:arr, w:der - izq, h:aba - arr});
+  }
+  dibujarCaja();
+};
+$('caja').onpointerup = $('caja').onpointercancel = () => arrastre = null;
+
+// Amarillo en los campos con dato
+function marcar() {
+  document.querySelectorAll('.folio input:not([type=file]), fieldset input:not([type=file])')
+    .forEach(i => i.classList.toggle('lleno', i.value.trim() !== ''));
+  for (const p in PERSONAS) $(`${p}-par`).classList.toggle('lleno', Boolean(crudo[p] || $(`${p}-par`).dataset.manual));
+}
+document.addEventListener('input', marcar);
+document.addEventListener('change', marcar);
+// Verde en los botones de captura ya usados
+['camFolio','fotoFolio'].forEach(id => $(id).addEventListener(id === 'camFolio' ? 'click' : 'change', () => $(id).classList.add('usado')));
+
+function abrirRecorte(esFoto) {
+  $('video').hidden = esFoto;
+  $('fija').hidden = !esFoto;
+  dibujarCaja();
+  $('dlgFolio').showModal();
+}
+function cerrarFolio() {
+  if (flujo) flujo.getTracks().forEach(t => t.stop());
+  flujo = null;
+  $('video').srcObject = null;
+  $('dlgFolio').close();
+}
+$('fotoFolio').onchange = e => {
+  const foto = e.target.files[0];
+  if (foto) { $('fija').src = URL.createObjectURL(foto); abrirRecorte(true); }
+  e.target.value = '';
+};
+$('camFolio').onclick = async () => {
+  abrirRecorte(false);
+  try {
+    const nuevo = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment', width:{ideal:1920}}});
+    if (!$('dlgFolio').open || $('video').hidden) return nuevo.getTracks().forEach(t => t.stop());
+    flujo = nuevo;
+    $('video').srcObject = flujo;
+  } catch(e) {
+    cerrarFolio();
+    aviso('No se pudo abrir la cámara. Revisa el permiso o sube una foto.');
+  }
+};
+$('capturar').onclick = () => {
+  const foto = !$('fija').hidden;
+  const m = foto ? $('fija') : $('video');
+  const W = foto ? m.naturalWidth : m.videoWidth, H = foto ? m.naturalHeight : m.videoHeight;
+  if (!W || (!foto && !flujo)) return;
+  // Convierte el recuadro de pantalla a píxeles de la imagen
+  const bw = m.clientWidth, bh = m.clientHeight;
+  const zoom = (foto ? Math.min : Math.max)(bw / W, bh / H);
+  const x = (caja.x / 100 * bw - (bw - W * zoom) / 2) / zoom;
+  const y = (caja.y / 100 * bh - (bh - H * zoom) / 2) / zoom;
+  const w = caja.w / 100 * bw / zoom, h = caja.h / 100 * bh / zoom;
+  // Las letras demasiado grandes o pequeñas se leen mal: ajusta la altura
+  const escala = h < 150 ? Math.min(3, 150 / h) : h > 300 ? 300 / h : 1;
+  const c = document.createElement('canvas');
+  c.width = w * escala; c.height = h * escala;
+  const ctx = c.getContext('2d');
+  ctx.filter = 'grayscale(1) contrast(1.4)';
+  ctx.drawImage(m, x, y, w, h, 0, 0, c.width, c.height);
+  cerrarFolio();
+  leerFolio(c.toDataURL('image/png'));
+};
+$('cancelarFolio').onclick = cerrarFolio;
+$('dlgFolio').oncancel = e => { e.preventDefault(); cerrarFolio(); };
+
+function nuevas() {
+  $('par').textContent = '';
+  for (const p in PERSONAS) { delete PERSONAS[p]; delete crudo[p]; }
+  crear('tutor');
+  mostrar('tutor');
+}
+
+function limpiar() {
+  iniciar();
+  nuevas();
+  $('folio').value = ''; $('vista').hidden = true;
+  document.querySelectorAll('.usado').forEach(e => e.classList.remove('usado'));
+  marcar();
+}
+$('limpiar').onclick = () => { limpiar(); aviso(''); };
+
+function persistir() {
+  try { localStorage.setItem(CLAVE_DB, JSON.stringify(registros)); return true; }
+  catch(e) { return false; }
+}
+
+$('guardar').onclick = async () => {
+  const folio = $('folio').value.trim().toUpperCase();
+  if (!$('municipio').value) return aviso('Elige el municipio de captura.');
+  if (!/^[A-Z0-9-]+$/.test(folio)) return aviso('Captura el folio con letras, números o guiones, sin espacios.');
+  if (registros.some(x => String(x.folio).toUpperCase() === folio)) return aviso('Ese folio ya está registrado.');
+  const r = {folio, inicio, escaneo, municipio: $('municipio').value, id_captura: crypto.randomUUID(), envio: 'PENDIENTE', parentesco: $('tutor-par').value, ninos: []};
+  if (!crudo.tutor) { mostrar('tutor'); return aviso('Falta escanear la CURP de la autoridad.'); }
+  const curps = new Set();
+  for (const p in PERSONAS) {
+    const datos = {qr: crudo[p]};
+    CAMPOS.forEach(([k]) => datos[k] = $(`${p}-${k}`).value.trim());
+    if (!crudo[p] && !datos.curp) continue; // pestaña vacía
+    const falla = texto => { mostrar(p); aviso(texto); };
+    if (!crudo[p]) return falla('Falta escanear el QR de este menor.');
+    datos.curp = datos.curp.toUpperCase();
+    const años = edad(datos.nacimiento);
+    if (años === null) return falla('Revisa la fecha de nacimiento (DD/MM/AAAA).');
+    if (curps.has(datos.curp)) return falla('Esta CURP está repetida en el folio.');
+    curps.add(datos.curp);
+    if (p === 'tutor') {
+      if (años < 18) return falla('La autoridad debe ser mayor de edad.');
+      r.tutor = datos;
+    } else {
+      if (años >= 18) return falla('El menor debe tener menos de 18 años.');
+      if (registros.some(x => ninos(x).some(n => n.curp === datos.curp))) return falla('Este menor ya está en otro folio.');
+      r.ninos.push({...datos, parentesco: $(`${p}-par`).value});
+    }
+  }
+  const resumen = personas(r).map(([rol, d]) => `${d.nombres} - ${rol}`).join('\n');
+  if (!await preguntar(`Folio ${folio}\n${resumen}${r.ninos.length ? '' : '\n(Sin menores)'}\n\n¿Guardar? Después no podrás agregar menores aquí.`)) return;
+  r.fecha_captura = new Date().toISOString();
+  registros.push(r);
+  const ok = persistir();
+  limpiar(); pintar();
+  aviso(ok ? `Folio ${folio} guardado. Pendiente de envío.` : 'Registro añadido, pero el navegador no permitió guardarlo. Se perderá al cerrar.');
+};
+
+function celda(fila, contenido) {
+  const td = fila.insertCell();
+  td.dataset.t = COLUMNAS[td.cellIndex];
+  td.append(contenido);
+}
+function boton(texto, accion) {
+  const b = document.createElement('button');
+  b.textContent = texto; b.onclick = accion;
+  return b;
+}
+function mostrarQR(texto) {
+  $('imagenQR').textContent = '';
+  new QRCode($('imagenQR'), {text: texto, width:240, height:240, correctLevel: QRCode.CorrectLevel.M});
+  $('textoQR').textContent = texto;
+  $('verQR').showModal();
+}
+const ninos = r => r.ninos || (r.nino ? [r.nino] : []);
+const personas = r => [[r.parentesco, r.tutor], ...ninos(r).map(n => [n.parentesco || 'Menor', n])];
+async function eliminar(r) {
+  if (!await preguntar('¿Eliminar este folio con todas sus personas?')) return;
+  registros = registros.filter(x => x !== r);
+  persistir(); pintar();
+}
+function nodo(tipo, texto) {
+  const n = document.createElement(tipo);
+  n.textContent = texto;
+  return n;
+}
+function pintarLista() {
+  $('lista').textContent = '';
+  if (!registros.length) $('lista').append(nodo('p', 'Aún no hay registros.'));
+  registros.forEach(r => {
+    const d = document.createElement('details');
+    const cuerpo = nodo('div', '');
+    cuerpo.className = 'detalle';
+    const dato = (t, v) => { const p = nodo('p', ''); p.append(nodo('b', t), nodo('span', '')); p.lastChild.append(v); cuerpo.append(p); };
+    dato('Folio', r.folio);
+    dato('Inicio del formulario', r.inicio ? fecha(r.inicio) : 'Sin dato');
+    dato('Escaneo del folio', fecha(r.escaneo));
+    dato('Municipio', r.municipio || 'Sin dato');
+    dato('Envío', r.envio || 'PENDIENTE');
+    personas(r).forEach(([rol, persona]) => {
+      cuerpo.append(nodo('h3', `${persona.nombres} - ${rol}`));
+      CAMPOS.forEach(([k,t]) => dato(t, persona[k]));
+      cuerpo.append(boton('Ver QR', () => mostrarQR(persona.qr)));
+    });
+    const fin = nodo('div', '');
+    fin.className = 'acciones';
+    fin.append(boton('Eliminar registro', () => eliminar(r)));
+    cuerpo.append(fin);
+    const nombre = [r.tutor.nombres, r.tutor.paterno, r.tutor.materno].filter(Boolean).join(' ');
+    d.append(nodo('summary', `${r.folio} - ${nombre} - ${r.parentesco}`), cuerpo);
+    $('lista').append(d);
+  });
+}
+function pintar() {
+  estado();
+  pintarLista();
+  $('cabeza').innerHTML = '<tr>' + COLUMNAS.map(t => `<th>${t}</th>`).join('') + '</tr>';
+  $('cuerpo').textContent = '';
+  if (!registros.length) {
+    $('cuerpo').innerHTML = `<tr><td colspan="${COLUMNAS.length}">Aún no hay registros. Escanea la CURP de la autoridad y guarda.</td></tr>`;
+  }
+  registros.forEach(r => {
+    personas(r).forEach(([rol, persona], i) => {
+      const f = $('cuerpo').insertRow();
+      celda(f, String(r.folio));
+      celda(f, rol);
+      celda(f, r.inicio ? fecha(r.inicio) : 'Sin dato');
+      celda(f, fecha(r.escaneo));
+      celda(f, r.municipio || 'Sin dato');
+      celda(f, r.envio || 'PENDIENTE');
+      CAMPOS.forEach(([k]) => celda(f, persona[k]));
+      celda(f, boton('Ver QR', () => mostrarQR(persona.qr)));
+      celda(f, i === 0 ? boton('Eliminar folio', () => eliminar(r)) : '');
+    });
+  });
+}
+const ruta = archivo => new URL('librerias/' + archivo, location.href).href;
+let sinConexionLista = false;
+function estado() {
+  const n = registros.filter(r => r.envio !== 'ENVIADO').length;
+  $('estado').textContent = `${navigator.onLine ? 'CON CONEXIÓN' : 'SIN CONEXIÓN'} · ${n} PENDIENTES · ${sinConexionLista ? 'LISTO PARA USAR SIN CONEXIÓN' : 'PREPARANDO, NO SALGAS AÚN'}`;
+}
+addEventListener('online', estado);
+addEventListener('offline', estado);
+try { $('municipio').value = localStorage.getItem('municipio') || ''; } catch(e) {}
+$('municipio').onchange = () => { try { localStorage.setItem('municipio', $('municipio').value); } catch(e) {} };
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => aviso('No se pudo preparar el uso sin conexión.'));
+  navigator.serviceWorker.ready.then(() => { sinConexionLista = true; estado(); });
+}
+navigator.storage?.persist?.();
+nuevas();
+pintar();
+</script>
+</body>
+</html>
