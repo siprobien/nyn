@@ -1,1 +1,88 @@
-<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=acuses.html"><a href="acuses.html">Abrir acuses</a>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingreso - REGISTRO DE ACUSES</title>
+<style>
+body{margin:0;background:#eef3f2;color:#17302d;font:16px/1.4 system-ui,sans-serif}
+main{max-width:360px;margin:auto;padding:24px 16px}
+h1{font-size:1.4rem;text-align:center}
+label{display:block;margin-top:12px}
+input,button{width:100%;box-sizing:border-box;min-height:48px;font:inherit;padding:8px;border:1px solid #b9cac6;border-radius:4px}
+button{margin-top:16px;background:#960018;color:#fff;font-weight:700}
+button.sec{background:none;color:#17302d;font-weight:400}
+#aviso{background:#fff176;color:#000;font-weight:700;text-transform:uppercase;padding:10px}
+#aviso:empty{display:none}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>REGISTRO DE ACUSES</h1>
+<p id="aviso" role="status"></p>
+<form id="fLogin" hidden>
+  <label>Correo<input id="correo" type="email" autocomplete="username" required></label>
+  <label>Contraseña<input id="password" type="password" autocomplete="current-password" required></label>
+  <button>Iniciar sesión</button>
+</form>
+<form id="fCrear" hidden>
+  <p>Crea un PIN para entrar sin internet en este teléfono.</p>
+  <label>PIN (4 a 6 números)<input id="pin1" type="password" inputmode="numeric" pattern="\d{4,6}" required></label>
+  <label>Repite el PIN<input id="pin2" type="password" inputmode="numeric" pattern="\d{4,6}" required></label>
+  <button>Guardar PIN</button>
+</form>
+<form id="fPin" hidden>
+  <p id="saludo"></p>
+  <label>PIN<input id="pin" type="password" inputmode="numeric" required></label>
+  <button>Entrar</button>
+  <button type="button" class="sec" id="otro">Entrar con correo y contraseña</button>
+</form>
+</main>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const aviso = t => $('aviso').textContent = t;
+const ver = f => ['fLogin','fCrear','fPin'].forEach(id => $(id).hidden = id !== f);
+let sesion = leerSesion(), nueva = null, fallos = 0;
+const cifrar = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).join('.');
+function entrar() { sessionStorage.setItem('abierto', '1'); location.replace('acuses.html'); }
+
+if (sesion?.pin && !location.search.includes('login')) { $('saludo').textContent = 'Hola, ' + sesion.usuario.nombre; ver('fPin'); }
+else ver('fLogin');
+$('otro').onclick = () => { aviso(''); ver('fLogin'); };
+
+$('fLogin').onsubmit = async e => {
+  e.preventDefault();
+  if (!navigator.onLine) return aviso('Sin conexión. Para iniciar sesión necesitas internet.');
+  aviso('Verificando…');
+  try {
+    const r = await api({accion:'login', correo: $('correo').value, password: $('password').value});
+    if (!r.ok) return aviso(r.error);
+    nueva = {token: r.token, expira: r.expira, usuario: r.usuario};
+    if (sesion?.usuario.id !== r.usuario.id) localStorage.setItem('municipio', r.usuario.municipio || '');
+    $('password').value = '';
+    aviso('');
+    ver('fCrear');
+  } catch(err) { aviso('No se pudo conectar con el servidor. Inténtalo de nuevo.'); }
+};
+$('fCrear').onsubmit = async e => {
+  e.preventDefault();
+  if ($('pin1').value !== $('pin2').value) return aviso('Los PIN no coinciden.');
+  const sal = crypto.randomUUID();
+  guardarSesion({...nueva, pin: {sal, hash: await cifrar(sal + $('pin1').value)}});
+  entrar();
+};
+$('fPin').onsubmit = async e => {
+  e.preventDefault();
+  if (await cifrar(sesion.pin.sal + $('pin').value) === sesion.pin.hash) return entrar();
+  $('pin').value = '';
+  fallos = Number(sessionStorage.getItem('fallos') || 0) + 1;
+  sessionStorage.setItem('fallos', fallos);
+  if (fallos >= 5) { delete sesion.pin; guardarSesion(sesion); ver('fLogin'); return aviso('Demasiados intentos. Entra con tu contraseña.'); }
+  aviso('PIN incorrecto.');
+};
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

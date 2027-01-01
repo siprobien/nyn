@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script src="config.js"></script>
+<script>if (!leerSesion() || !sessionStorage.getItem('abierto')) location.replace('index.html');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>REGISTRO DE ACUSES</title>
 <style>
@@ -151,7 +153,7 @@ try { registros = JSON.parse(localStorage.getItem(CLAVE_DB)) || []; } catch(e) {
 let mensaje = '', sinConexionLista = false;
 const aviso = t => { mensaje = t; estado(); };
 function estado() {
-  const n = registros.filter(r => r.envio !== 'ENVIADO').length;
+  const n = registros.filter(r => r.envio === 'PENDIENTE').length;
   const base = mensaje || (sinConexionLista ? 'LISTO PARA CAPTURAR' : 'PREPARANDO, NO SALGAS AÚN');
   $('aviso').textContent = `${base} · ${navigator.onLine ? '' : 'SIN CONEXIÓN · '}${n} PENDIENTES`;
   $('aviso').classList.toggle('reposo', !mensaje);
@@ -512,9 +514,11 @@ $('guardar').onclick = async () => {
   const resumen = personas(r).map(([rol, d]) => `${d.nombres} - ${rol}`).join('\n');
   if (!await preguntar(`Folio ${folio}\n${resumen}${r.parentesco === 'Tutor' ? '\n\nTUTOR: VERIFICA LA CARTA CUSTODIA' : ''}\n\n¿Guardar? Después no podrás agregar menores aquí.`)) return;
   r.fecha_captura = new Date().toISOString();
+  r.id_usuario = leerSesion().usuario.id;
   registros.push(r);
   const ok = persistir();
   limpiar(); pintar(); scrollTo(0, 0);
+  if (ok) enviar(`FOLIO ${folio} GUARDADO`);
   aviso(ok ? `FOLIO ${folio} GUARDADO` : 'Registro añadido, pero el navegador no permitió guardarlo. Se perderá al cerrar.');
 };
 
@@ -609,5 +613,6 @@ navigator.storage?.persist?.();
 nuevas();
 pintar();
 </script>
+<script src="envio.js"></script>
 </body>
 </html>
