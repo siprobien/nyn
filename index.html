@@ -27,6 +27,12 @@ button.sec{background:none;color:#17302d;font-weight:400}
   <label>Contraseña<input id="password" type="password" autocomplete="current-password" required></label>
   <button>Iniciar sesión</button>
 </form>
+<form id="fNueva" hidden>
+  <p>CREA TU PROPIA CONTRASEÑA (MÍNIMO 8 CARACTERES).</p>
+  <label>Contraseña nueva<input id="nueva1" type="password" minlength="8" autocomplete="new-password" required></label>
+  <label>Repítela<input id="nueva2" type="password" minlength="8" autocomplete="new-password" required></label>
+  <button>Guardar contraseña</button>
+</form>
 <form id="fCrear" hidden>
   <p>Crea un NIP para entrar sin internet en este teléfono.</p>
   <label>NIP (4 a 6 números)<input id="pin1" type="password" inputmode="numeric" pattern="\d{4,6}" required></label>
@@ -44,7 +50,7 @@ button.sec{background:none;color:#17302d;font-weight:400}
 <script>
 const $ = id => document.getElementById(id);
 const aviso = t => $('aviso').textContent = t;
-const ver = f => ['fLogin','fCrear','fPin'].forEach(id => $(id).hidden = id !== f);
+const ver = f => ['fLogin','fNueva','fCrear','fPin'].forEach(id => $(id).hidden = id !== f);
 let sesion = leerSesion(), nueva = null, fallos = 0, olvido = false;
 const cifrar = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).join('.');
 function entrar() { localStorage.setItem('abierto', Date.now()); location.replace('folios.html'); }
@@ -55,12 +61,12 @@ else if (sesion?.pin && !location.search.includes('login')) { $('saludo').textCo
 else ver('fLogin');
 $('otro').onclick = () => { olvido = true; aviso(''); ver('fLogin'); };
 
-$('fLogin').onsubmit = async e => {
-  e.preventDefault();
+async function acceder(nuevaClave) {
   if (!navigator.onLine) return aviso('Sin conexión. Para iniciar sesión necesitas internet.');
   aviso('Verificando…');
   try {
-    const r = await api({accion:'login', correo: $('correo').value, password: $('password').value});
+    const r = await api({accion:'login', correo: $('correo').value, password: $('password').value, nueva: nuevaClave});
+    if (r.codigo === 'CAMBIAR') { aviso(''); return ver('fNueva'); }
     if (!r.ok) return aviso(r.error);
     if (r.ajustes) recordarAjustes(r.ajustes);
     nueva = {token: r.token, expira: r.expira, usuario: r.usuario};
@@ -71,6 +77,12 @@ $('fLogin').onsubmit = async e => {
     aviso('');
     ver('fCrear');
   } catch(err) { aviso('No se pudo conectar con el servidor. Inténtalo de nuevo.'); }
+}
+$('fLogin').onsubmit = e => { e.preventDefault(); acceder(); };
+$('fNueva').onsubmit = e => {
+  e.preventDefault();
+  if ($('nueva1').value !== $('nueva2').value) return aviso('Las contraseñas no coinciden.');
+  acceder($('nueva1').value);
 };
 $('fCrear').onsubmit = async e => {
   e.preventDefault();

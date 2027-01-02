@@ -116,6 +116,7 @@ addEventListener('online', () => enviar().then(actualizarHoy));
 enviar();
 actualizarHoy();
 
+$('usuario').textContent = sesion.usuario.nombre;
 $('admin').hidden = sesion.usuario.rol !== 'ADMIN';
 if (navigator.onLine && vigente()) api({accion:'leerAjustes', token: sesion.token}).then(r => r.ok && recordarAjustes(r.ajustes)).catch(() => {});
 // Las horas se cuentan desde la última vez que se usó la página
