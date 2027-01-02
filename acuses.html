@@ -100,6 +100,7 @@ fieldset .acciones>.escanear{flex:0 0 auto}
 .barra button{white-space:nowrap}
 #pestanas button:last-child{font-size:1.6rem;font-weight:700;min-width:52px}
 .opciones button.activa{background:var(--papel);color:var(--tinta);border:2px solid #0a5596}
+summary,.folio p{text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -158,7 +159,7 @@ fieldset .acciones>.escanear{flex:0 0 auto}
 <script src="librerias/qrcode.min.js"></script>
 <script src="librerias/tesseract.min.js"></script>
 <script>
-const CAMPOS = [['curp','CURP'],['paterno','Apellido paterno'],['materno','Apellido materno'],['nombres','Nombre(s)'],['sexo','Sexo'],['nacimiento','Fecha de nacimiento'],['entidad','Entidad de nacimiento'],['clave','Clave / código final']];
+const CAMPOS = [['curp','CURP'],['nombres','Nombre(s)'],['paterno','Apellido paterno'],['materno','Apellido materno'],['sexo','Sexo'],['nacimiento','Fecha de nacimiento'],['entidad','Entidad de nacimiento'],['clave','Clave / código final']];
 const PERSONAS = {}; // pestañas abiertas: tutor y menores
 const CLAVE_DB = 'registrosQR';
 const $ = id => document.getElementById(id);
@@ -319,7 +320,7 @@ function leer(p, texto) {
     aviso(`El QR de ${PERSONAS[p]} no tiene el formato de CURP esperado. Vuelve a escanearlo.`);
     return;
   }
-  const v = [d[0].toUpperCase(), d[s-3], d[s-2], d[s-1], d[s], d[s+1], d[s+2], d[s+3]];
+  const v = [d[0].toUpperCase(), d[s-1], d[s-3], d[s-2], d[s], d[s+1], d[s+2], d[s+3]];
   CAMPOS.forEach(([k], i) => $(`${p}-${k}`).value = v[i] || '');
   crudo[p] = texto.trim();
   $(`${p}-datos`).open = true;
