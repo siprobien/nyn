@@ -14,6 +14,7 @@ button{margin-top:16px;background:#960018;color:#fff;font-weight:700}
 button.sec{background:none;color:#17302d;font-weight:400}
 #aviso{background:#fff176;color:#000;font-weight:700;text-transform:uppercase;padding:10px}
 #aviso:empty{display:none}
+#fCrear p,#saludo{text-transform:uppercase}
 [hidden]{display:none}
 </style>
 </head>
@@ -46,9 +47,11 @@ const aviso = t => $('aviso').textContent = t;
 const ver = f => ['fLogin','fCrear','fPin'].forEach(id => $(id).hidden = id !== f);
 let sesion = leerSesion(), nueva = null, fallos = 0, olvido = false;
 const cifrar = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).join('.');
-function entrar() { sessionStorage.setItem('abierto', '1'); location.replace('acuses.html'); }
+function entrar() { localStorage.setItem('abierto', Date.now()); location.replace('acuses.html'); }
 
-if (sesion?.pin && !location.search.includes('login')) { $('saludo').textContent = 'Hola, ' + sesion.usuario.nombre; ver('fPin'); }
+const reciente = Date.now() - localStorage.getItem('abierto') < 8 * 3600000;
+if (sesion?.pin && reciente && !location.search.includes('login')) location.replace('acuses.html');
+else if (sesion?.pin && !location.search.includes('login')) { $('saludo').textContent = 'Hola, ' + sesion.usuario.nombre; ver('fPin'); }
 else ver('fLogin');
 $('otro').onclick = () => { olvido = true; aviso(''); ver('fLogin'); };
 

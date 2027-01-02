@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="config.js"></script>
-<script>if (!leerSesion() || !sessionStorage.getItem('abierto')) location.replace('index.html');</script>
+<script>if (!leerSesion() || !(Date.now() - localStorage.getItem('abierto') < 8 * 3600000)) location.replace('index.html');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>REGISTRO DE FOLIOS</title>
 <style>
@@ -94,7 +94,10 @@ header h1{margin:8px 0}
 #filtroActivo:empty{display:none}
 .folio label,fieldset>label,select,.barra button,#inicio{text-transform:uppercase}
 #camFolio:not(.usado),.escanear:not(.usado){background:#000;border-color:#000;color:#ff0}
-.escanear:not(.usado){color:#ffa500}
+.escanear:not(.usado){color:#39ff14}
+fieldset .acciones>.escanear{flex:0 0 auto}
+#textoResumen,#filtroActivo,#lista>p,#cuerpo td[colspan],dialog>p{text-transform:uppercase}
+.barra button{white-space:nowrap}
 #pestanas button:last-child{font-size:1.6rem;font-weight:700;min-width:52px}
 .opciones button.activa{background:var(--papel);color:var(--tinta);border:2px solid #0a5596}
 </style>
@@ -118,8 +121,8 @@ header h1{margin:8px 0}
 <div class="par" id="par"></div>
 <div class="acciones barra">
   <p id="aviso" role="status"></p>
-  <button class="principal" id="guardar">Guardar registro</button>
-  <button id="limpiar">Limpiar captura</button>
+  <button class="principal" id="guardar">+ GUARDAR</button>
+  <button id="limpiar">− LIMPIAR</button>
   <button type="button" id="sesion" aria-label="Estado de la sesión: pendiente">🔒</button>
 </div>
 <div class="consultas"><button type="button" id="btnFiltro">🔍 FILTRO</button><button type="button" id="btnResumen">📋 RESUMEN</button></div>
@@ -169,7 +172,9 @@ const aviso = t => { mensaje = t; estado(); };
 function estado() {
   const n = registros.filter(r => r.envio === 'PENDIENTE').length;
   const base = mensaje || (sinConexionLista ? 'LISTO PARA CAPTURAR' : 'PREPARANDO, NO SALGAS AÚN');
-  $('aviso').textContent = `${base} · ${navigator.onLine ? '' : 'SIN CONEXIÓN · '}${n} PENDIENTES`;
+  $('aviso').textContent = `${base} · ${navigator.onLine ? '' : '📵 · '}📒 ${n}`
+    .replace('LISTO PARA CAPTURAR', '✅ LISTO').replace('PREPARANDO, NO SALGAS AÚN', '⏳ PREPARANDO, NO SALGAS')
+    .replace(/(\d+) ENVIADO\(S\)/, '📤 $1').replace(/(\d+) EN REVISIÓN/, '👀 $1').replace('NO SE PUDO', '⚠️ NO SE PUDO');
   $('aviso').classList.toggle('reposo', !mensaje);
 }
 $('sesion').onclick = () => aviso('INICIO DE SESIÓN PENDIENTE');

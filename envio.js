@@ -41,7 +41,7 @@ $('sesion').onclick = async () => {
   if (navigator.onLine) api({accion:'salir', token: sesion.token}).catch(() => {});
   setTimeout(() => {
     guardarSesion({...sesion, token:'', expira:0});
-    sessionStorage.removeItem('abierto');
+    localStorage.removeItem('abierto');
     location.replace('index.html');
   }, 500);
 };
@@ -115,3 +115,8 @@ icono(); pintar();
 addEventListener('online', () => enviar().then(actualizarHoy));
 enviar();
 actualizarHoy();
+
+// Las 8 horas se cuentan desde la última vez que se usó la página
+const marcarUso = () => { if (localStorage.getItem('abierto')) localStorage.setItem('abierto', Date.now()); };
+marcarUso();
+document.addEventListener('click', marcarUso);
