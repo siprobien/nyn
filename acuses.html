@@ -90,6 +90,9 @@ header h1{margin:8px 0}
 #aviso.reposo{background:var(--papel);box-shadow:none}
 #aviso:empty::before{content:none}
 .barra #sesion{flex:0 0 52px;filter:grayscale(1);opacity:.6}
+.consultas{display:flex;justify-content:flex-end;gap:8px;border-bottom:2px solid var(--tinta);padding-top:16px;margin-bottom:10px}
+#filtroActivo{font-weight:700}
+#filtroActivo:empty{display:none}
 </style>
 </head>
 <body>
@@ -116,13 +119,21 @@ header h1{margin:8px 0}
   <button id="limpiar">Limpiar formulario</button>
   <button type="button" id="sesion" aria-label="Estado de la sesión: pendiente">🔒</button>
 </div>
-<h2>Registros guardados</h2>
+<div class="consultas"><button type="button" id="btnFiltro">🔍 FILTRO</button><button type="button" id="btnResumen">📋 RESUMEN</button></div>
+<p id="filtroActivo"></p>
 <div id="lista"></div>
 <div class="tabla"><table><thead id="cabeza"></thead><tbody id="cuerpo"></tbody></table></div>
 </main>
 
 <dialog id="camara"><div id="lector"></div><button id="cerrarCam">Cerrar cámara</button></dialog>
 <dialog id="pregunta"><p id="preguntaTexto"></p><div class="acciones"><button class="principal" id="si">Aceptar</button><button id="no">Cancelar</button></div></dialog>
+<dialog id="dlgFiltro">
+  <label>Fecha del<input type="date" id="fDesde"></label><label>al<input type="date" id="fHasta"></label>
+  <label>Hora de<input type="time" id="hDesde"></label><label>a<input type="time" id="hHasta"></label>
+  <label>Municipio<select id="fMunicipio"></select></label>
+  <div class="acciones"><button type="button" id="fLimpiar">LIMPIAR</button><button type="button" class="principal" id="fAplicar">APLICAR</button><button type="button" id="fCerrar">Cerrar</button></div>
+</dialog>
+<dialog id="dlgResumen"><p id="textoResumen" style="white-space:pre-line;font-weight:700"></p><button type="button" id="rCerrar">Cerrar</button></dialog>
 <dialog id="verQR"><div id="imagenQR"></div><p id="textoQR" style="word-break:break-all"></p><button onclick="verQR.close()">Cerrar</button></dialog>
 <div id="oculto" hidden></div>
 <dialog id="dlgFolio">
@@ -185,7 +196,7 @@ function iniciar() {
   $('escaneo').textContent = fecha(escaneo);
 }
 iniciar();
-const COLUMNAS = ['Folio','Tipo','Inicio del formulario','Escaneo del folio','Municipio','Envío',...CAMPOS.map(c => c[1]),'QR','Acción'];
+const COLUMNAS = ['Folio','Tipo','Inicio del formulario','Escaneo del folio','Municipio','Estado',...CAMPOS.map(c => c[1]),'QR'];
 
 const normal = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
 const menores = () => Object.keys(PERSONAS).filter(p => p !== 'tutor');
@@ -484,7 +495,7 @@ $('guardar').onclick = async () => {
   const folio = $('folio').value.trim().toUpperCase();
   if (!$('municipio').value) return aviso('Elige el municipio de captura.');
   if (!/^[A-Z0-9-]+$/.test(folio)) return aviso('Captura el folio con letras, números o guiones, sin espacios.');
-  if (registros.some(x => String(x.folio).toUpperCase() === folio)) return aviso('Ese folio ya está registrado.');
+  if (registros.some(x => x.envio !== 'ANULADO' && String(x.folio).toUpperCase() === folio)) return aviso('Ese folio ya está registrado.');
   const r = {folio, inicio, escaneo, municipio: $('municipio').value, id_captura: crypto.randomUUID(), envio: 'PENDIENTE', parentesco: $('tutor-par').value, ninos: []};
   if (!crudo.tutor) { mostrar('tutor'); return aviso('Falta escanear la CURP de la responsable.'); }
   const curps = new Set();
@@ -505,7 +516,7 @@ $('guardar').onclick = async () => {
     } else {
       if (años >= 4) return falla('EL MENOR YA CUMPLIÓ 4 AÑOS, NO SE PUEDE REGISTRAR');
       if (!parentescoDe(p)) return falla('Elige o escribe el parentesco del menor.');
-      if (registros.some(x => ninos(x).some(n => n.curp === datos.curp))) return falla('Este menor ya está en otro folio.');
+      if (registros.some(x => x.envio !== 'ANULADO' && ninos(x).some(n => n.curp === datos.curp))) return falla('Este menor ya está en otro folio.');
       r.ninos.push({...datos, parentesco: parentescoDe(p), esHijo: $(`${p}-par`).value === 'Hijo'});
     }
   }
@@ -550,10 +561,26 @@ function nodo(tipo, texto) {
   n.textContent = texto;
   return n;
 }
+let consulta = null, filtro = null, hoyServidor = [];
+const dia = d => new Date(d).toLocaleDateString('sv');
+function cumple(r, f) {
+  const d = new Date(r.fecha_captura), hora = d.toTimeString().slice(0, 5);
+  return dia(d) >= f.desde && dia(d) <= f.hasta && hora >= f.horaDesde && hora <= f.horaHasta &&
+    (!f.municipio || r.municipio.toUpperCase() === f.municipio.toUpperCase());
+}
+// Hoy (más los pendientes de cualquier día) o el resultado del filtro
+function visibles() {
+  const mio = leerSesion()?.usuario.id;
+  const locales = registros.filter(r => r.id_usuario === mio &&
+    (consulta ? r.envio === 'PENDIENTE' && cumple(r, filtro) : r.envio === 'PENDIENTE' || dia(r.fecha_captura) === dia(new Date())));
+  const todos = new Map(locales.map(r => [r.id_captura, r]));
+  (consulta || hoyServidor.filter(r => dia(r.fecha_captura) === dia(new Date()))).forEach(r => todos.set(r.id_captura, r));
+  return [...todos.values()].sort((a, b) => new Date(b.fecha_captura) - new Date(a.fecha_captura));
+}
 function pintarLista() {
   $('lista').textContent = '';
-  if (!registros.length) $('lista').append(nodo('p', 'Aún no hay registros.'));
-  registros.forEach(r => {
+  if (!visibles().length) $('lista').append(nodo('p', 'Aún no hay registros.'));
+  visibles().forEach(r => {
     const d = document.createElement('details');
     const cuerpo = nodo('div', '');
     cuerpo.className = 'detalle';
@@ -562,18 +589,14 @@ function pintarLista() {
     dato('Inicio del formulario', r.inicio ? fecha(r.inicio) : 'Sin dato');
     dato('Escaneo del folio', fecha(r.escaneo));
     dato('Municipio', r.municipio || 'Sin dato');
-    dato('Envío', r.envio || 'PENDIENTE');
+    dato('Estado', r.envio || 'PENDIENTE');
     personas(r).forEach(([rol, persona]) => {
       cuerpo.append(nodo('h3', `${persona.nombres} - ${rol}`));
       CAMPOS.forEach(([k,t]) => dato(t, persona[k]));
       cuerpo.append(boton('Ver QR', () => mostrarQR(persona.qr)));
     });
-    const fin = nodo('div', '');
-    fin.className = 'acciones';
-    fin.append(boton('Eliminar registro', () => eliminar(r)));
-    cuerpo.append(fin);
     const nombre = [r.tutor.nombres, r.tutor.paterno, r.tutor.materno].filter(Boolean).join(' ');
-    d.append(nodo('summary', `${r.folio} - ${nombre} - ${r.parentesco}`), cuerpo);
+    d.append(nodo('summary', `${r.folio} - ${nombre} - ${r.parentesco} · ${r.envio}`), cuerpo);
     $('lista').append(d);
   });
 }
@@ -582,10 +605,10 @@ function pintar() {
   pintarLista();
   $('cabeza').innerHTML = '<tr>' + COLUMNAS.map(t => `<th>${t}</th>`).join('') + '</tr>';
   $('cuerpo').textContent = '';
-  if (!registros.length) {
+  if (!visibles().length) {
     $('cuerpo').innerHTML = `<tr><td colspan="${COLUMNAS.length}">Aún no hay registros. Escanea la CURP de la responsable y guarda.</td></tr>`;
   }
-  registros.forEach(r => {
+  visibles().forEach(r => {
     personas(r).forEach(([rol, persona], i) => {
       const f = $('cuerpo').insertRow();
       celda(f, String(r.folio));
@@ -596,7 +619,6 @@ function pintar() {
       celda(f, r.envio || 'PENDIENTE');
       CAMPOS.forEach(([k]) => celda(f, persona[k]));
       celda(f, boton('Ver QR', () => mostrarQR(persona.qr)));
-      celda(f, i === 0 ? boton('Eliminar folio', () => eliminar(r)) : '');
     });
   });
 }

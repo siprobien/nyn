@@ -29,7 +29,7 @@ async function enviar(previo = '') {
     } catch(e) { error = 'NO SE PUDO CONECTAR, SE REINTENTARÁ'; break; }
   }
   enviando = false;
-  icono(); pintar();
+  icono(); pintar(); actualizarHoy();
   aviso([previo, bien && `${bien} ENVIADO(S)`, revision && `${revision} EN REVISIÓN`, error].filter(Boolean).join(' · '));
 }
 $('sesion').onclick = async () => {
@@ -45,10 +45,73 @@ $('sesion').onclick = async () => {
     location.replace('index.html');
   }, 500);
 };
+// Consulta en la hoja
+const estadoDe = e => e === 'ACTIVO' ? 'ENVIADO' : e;
+async function consultar(filtros) {
+  const r = await api({accion:'misAcuses', token: sesion.token, filtros});
+  if (!r.ok) throw new Error(r.error);
+  return r.acuses.map(a => {
+    const gente = r.personas.filter(p => p.id_captura === a.id_captura).map(p => ({
+      tipo: p.tipo, parentesco: p.parentesco, qr: p.qr_texto, curp: p.curp, paterno: p.apellido_paterno, materno: p.apellido_materno,
+      nombres: p.nombres, sexo: p.sexo, nacimiento: p.fecha_nacimiento, entidad: p.entidad_nacimiento, clave: p.clave_final}));
+    const tutor = gente.find(p => p.tipo === 'RESPONSABLE') || {};
+    return {id_captura: a.id_captura, folio: a.folio, municipio: a.municipio, envio: estadoDe(a.estado), fecha_captura: a.fecha_captura,
+      inicio: a.inicio_formulario, escaneo: a.escaneo_folio, parentesco: tutor.parentesco, tutor, ninos: gente.filter(p => p.tipo === 'MENOR')};
+  });
+}
+async function actualizarHoy() {
+  if (!navigator.onLine || !vigente()) return;
+  const hoy = dia(new Date());
+  try { hoyServidor = await consultar({desde: hoy, hasta: hoy}); } catch(err) { return; }
+  // El teléfono aprende si un administrador anuló o dejó en revisión un folio
+  hoyServidor.forEach(h => { const l = registros.find(r => r.id_captura === h.id_captura); if (l) l.envio = h.envio; });
+  persistir(); pintar();
+}
+$('fMunicipio').innerHTML = '<option value="">Todos</option>' + [...$('municipio').options].slice(1).map(o => `<option>${o.text}</option>`).join('');
+function valoresIniciales() {
+  $('fDesde').value = $('fHasta').value = dia(new Date());
+  $('hDesde').value = '00:00'; $('hHasta').value = '23:59'; $('fMunicipio').value = '';
+}
+valoresIniciales();
+$('btnFiltro').onclick = () => $('dlgFiltro').showModal();
+$('fCerrar').onclick = () => $('dlgFiltro').close();
+$('fLimpiar').onclick = () => {
+  valoresIniciales(); consulta = filtro = null; $('filtroActivo').textContent = '';
+  $('dlgFiltro').close(); pintar(); actualizarHoy();
+};
+$('fAplicar').onclick = async () => {
+  $('dlgFiltro').close();
+  if (!navigator.onLine || !vigente()) return aviso('PARA CONSULTAR NECESITAS INTERNET Y SESIÓN ACTIVA');
+  const f = {desde: $('fDesde').value, hasta: $('fHasta').value, horaDesde: $('hDesde').value || '00:00', horaHasta: $('hHasta').value || '23:59', municipio: $('fMunicipio').value};
+  aviso('CONSULTANDO…');
+  try {
+    consulta = await consultar(f); filtro = f;
+    const corta = d => d.split('-').reverse().join('/');
+    $('filtroActivo').textContent = `FILTRO: ${corta(f.desde)} al ${corta(f.hasta)}, ${f.horaDesde} a ${f.horaHasta}, ${f.municipio || 'todos los municipios'}`;
+    pintar(); aviso('');
+  } catch(err) { aviso('NO SE PUDO CONSULTAR: ' + err.message); }
+};
+$('btnResumen').onclick = () => {
+  const lista = visibles(), validos = lista.filter(r => r.envio !== 'ANULADO');
+  const cuenta = e => lista.filter(r => r.envio === e).length;
+  const porMunicipio = {};
+  validos.forEach(r => { const m = r.municipio.toUpperCase(); porMunicipio[m] = (porMunicipio[m] || 0) + 1; });
+  $('textoResumen').textContent = [consulta ? $('filtroActivo').textContent : 'HOY Y PENDIENTES', '',
+    `FOLIOS: ${validos.length}`, `MENORES: ${validos.reduce((n, r) => n + ninos(r).length, 0)}`, '',
+    `Enviados: ${cuenta('ENVIADO')}`, `Pendientes: ${cuenta('PENDIENTE')}`, `En revisión: ${cuenta('EN REVISIÓN')}`, `Anulados (no cuentan): ${cuenta('ANULADO')}`, '',
+    ...Object.entries(porMunicipio).map(([m, n]) => `${m}: ${n}`)].join('\n');
+  $('dlgResumen').showModal();
+};
+$('rCerrar').onclick = () => $('dlgResumen').close();
+const propio = [...$('municipio').options].find(o => o.text.toUpperCase() === String(sesion.usuario.municipio).trim().toUpperCase());
+if (!$('municipio').value && propio) $('municipio').value = propio.value;
+// Del teléfono se quitan las pruebas y lo ya enviado de días anteriores
+registros = registros.filter(r => r.envio === 'PENDIENTE' || (r.id_usuario && dia(r.fecha_captura) === dia(new Date())));
 // Los registros de prueba anteriores no tienen usuario: nunca se envían
 registros.forEach(r => { if (!r.id_usuario) r.envio = 'NO SE ENVÍA'; });
 persistir();
 $('sesion').style.cssText = 'filter:none;opacity:1';
 icono(); pintar();
-addEventListener('online', () => enviar());
+addEventListener('online', () => enviar().then(actualizarHoy));
 enviar();
+actualizarHoy();
