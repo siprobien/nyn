@@ -305,20 +305,22 @@ function crear(p) {
     catch(err) { aviso('No se encontró un QR en la foto. Toma otra más cercana y con buena luz.'); }
     i.value = '';
   };
-  if (tutor) $(`${p}-quitar`).onclick = async () => {
-    if (crudo[p] && !await preguntar('¿Quitar al responsable?')) return;
-    crudo[p] = '';
+  // El responsable y el último menor se vacían; los demás menores se eliminan
+  $(`${p}-quitar`).onclick = async () => {
+    if (crudo[p] && !await preguntar(tutor ? '¿Quitar al responsable?' : '¿Quitar a este menor?')) return;
     const ficha = $(`ficha-${p}`);
-    ficha.querySelectorAll('input').forEach(i => i.value = '');
-    ficha.querySelectorAll('.usado').forEach(x => x.classList.remove('usado'));
-    ficha.querySelector('details').open = false;
+    if (!tutor && menores().length > 1) {
+      delete PERSONAS[p]; delete crudo[p]; ficha.remove();
+      mostrar('tutor');
+    } else {
+      crudo[p] = '';
+      ficha.querySelectorAll('input').forEach(x => x.value = '');
+      ficha.querySelectorAll('.usado').forEach(x => x.classList.remove('usado'));
+      ficha.querySelector('details').open = false;
+      delete $(`${p}-par`).dataset.manual;
+      if (!tutor) $(`${p}-par`).value = '';
+    }
     inferir(); marcar(); aviso('');
-  };
-  if (!tutor) $(`${p}-quitar`).onclick = async () => {
-    if (crudo[p] && !await preguntar('¿Quitar a este menor?')) return;
-    delete PERSONAS[p]; delete crudo[p];
-    $(`ficha-${p}`).remove();
-    mostrar('tutor'); inferir();
   };
 }
 
