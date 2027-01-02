@@ -116,7 +116,9 @@ addEventListener('online', () => enviar().then(actualizarHoy));
 enviar();
 actualizarHoy();
 
-// Las 8 horas se cuentan desde la última vez que se usó la página
+$('admin').hidden = sesion.usuario.rol !== 'ADMIN';
+if (navigator.onLine && vigente()) api({accion:'leerAjustes', token: sesion.token}).then(r => r.ok && recordarAjustes(r.ajustes)).catch(() => {});
+// Las horas se cuentan desde la última vez que se usó la página
 const marcarUso = () => { if (localStorage.getItem('abierto')) localStorage.setItem('abierto', Date.now()); };
 marcarUso();
 document.addEventListener('click', marcarUso);

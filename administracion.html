@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADMINISTRACIÓN</title>
+<style>
+body{margin:0 auto;max-width:700px;padding:12px;background:#eef3f2;color:#17302d;font:16px/1.4 system-ui,sans-serif}
+h1{font-size:1.4rem;text-transform:uppercase}
+nav{display:flex;gap:6px}
+label{display:block;margin-top:10px;text-transform:uppercase;font-size:.85rem}
+input,select,button{box-sizing:border-box;width:100%;min-height:46px;font:inherit;padding:8px;border:1px solid #b9cac6;border-radius:4px;background:#fff;color:#17302d}
+button{cursor:pointer;margin-top:10px;text-transform:uppercase}
+button.principal,nav button.activa{background:#960018;color:#fff}
+#lista button{text-align:left;text-transform:none}
+#aviso{position:sticky;top:0;background:#fff176;color:#000;font-weight:700;text-transform:uppercase;padding:10px}
+#aviso:empty,[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>Administración</h1>
+<a href="folios.html">← Volver a folios</a>
+<p id="aviso" role="status"></p>
+<nav><button id="tUsuarios" class="activa">Usuarios</button><button id="tAjustes">Ajustes</button></nav>
+<section id="usuarios">
+  <form id="fUsuario">
+    <label>Nombre<input id="nombre" required></label>
+    <label>Correo<input id="correo" type="email" required></label>
+    <label>Rol<select id="rol"><option>CAPTURISTA</option><option>ADMIN</option><option>CONSULTA</option></select></label>
+    <label>Municipio<select id="municipio"></select></label>
+    <label>Activo<select id="activo"><option>SI</option><option>NO</option></select></label>
+    <label>Contraseña (mínimo 8; vacía = no cambia)<input id="password" minlength="8" autocomplete="new-password"></label>
+    <button class="principal">Guardar usuario</button>
+    <button type="button" id="nuevo">Nuevo usuario</button>
+  </form>
+  <div id="lista"></div>
+</section>
+<section id="ajustes" hidden><form id="fAjustes"><div id="campos"></div><button class="principal">Guardar ajustes</button></form></section>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const aviso = t => $('aviso').textContent = t;
+const sesion = leerSesion();
+if (!sesion || !desbloqueado()) location.replace('index.html');
+else if (sesion.usuario.rol !== 'ADMIN') location.replace('folios.html');
+const TEXTOS = {dias_sesion:'Días que dura la sesión', horas_sin_nip:'Horas sin pedir NIP', meses_max_menor:'Edad máxima del menor, en meses (47 = 3 años 11 meses)',
+  dif_padre:'Diferencia mínima de edad para sugerir padre, madre o tío', dif_abuelo:'Sugerir abuelo si la diferencia es mayor de', dif_medio:'Sugerir medio hermano si la diferencia es menor de'};
+$('municipio').innerHTML = 'Acaponeta|Ahuacatlán|Amatlán de Cañas|Bahía de Banderas|Compostela|Del Nayar|Huajicori|Ixtlán del Río|Jala|La Yesca|Rosamorada|Ruíz|San Blas|San Pedro Lagunillas|Santa María del Oro|Santiago Ixcuintla|Tecuala|Tepic|Tuxpan|Xalisco'
+  .split('|').map(m => `<option>${m.toUpperCase()}</option>`).join('');
+let editando = '';
+
+async function pedir(datos) {
+  if (!navigator.onLine) throw new Error('Necesitas internet');
+  const r = await api({...datos, token: sesion.token});
+  if (r.codigo === 'SESION') location.href = 'index.html?login';
+  if (!r.ok) throw new Error(r.error);
+  return r;
+}
+const intentar = fn => async e => {
+  e?.preventDefault();
+  aviso('Procesando…');
+  try { aviso(await fn() || ''); } catch(err) { aviso(err.message); }
+};
+function limpiar() { editando = ''; $('fUsuario').reset(); }
+async function cargar() {
+  const {usuarios} = await pedir({accion:'listarUsuarios'});
+  $('lista').textContent = '';
+  usuarios.forEach(u => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = `${u.nombre} · ${u.rol} · ${u.municipio}${u.activo === 'SI' ? '' : ' · INACTIVO'}`;
+    b.onclick = () => {
+      editando = u.id_usuario;
+      ['nombre','correo','rol','activo'].forEach(k => $(k).value = u[k]);
+      $('municipio').value = u.municipio.toUpperCase();
+      $('password').value = '';
+      scrollTo(0, 0);
+    };
+    $('lista').append(b);
+  });
+}
+$('fUsuario').onsubmit = intentar(async () => {
+  const usuario = {id_usuario: editando};
+  ['nombre','correo','rol','municipio','activo'].forEach(k => usuario[k] = $(k).value.trim());
+  const clave = $('password').value;
+  if (!editando && !clave) throw new Error('Un usuario nuevo necesita contraseña');
+  const {id_usuario} = await pedir({accion:'guardarUsuario', usuario});
+  editando = id_usuario;
+  if (clave) await pedir({accion:'asignarPassword', id_usuario, password: clave});
+  if (clave && id_usuario === sesion.usuario.id) { location.href = 'index.html?login'; return; }
+  limpiar(); await cargar();
+  return 'Usuario guardado';
+});
+$('nuevo').onclick = () => { limpiar(); aviso(''); };
+$('fAjustes').onsubmit = intentar(async () => {
+  const ajustes = {};
+  for (const k in TEXTOS) ajustes[k] = $(k).value;
+  recordarAjustes((await pedir({accion:'guardarAjustes', ajustes})).ajustes);
+  return 'Ajustes guardados';
+});
+for (const [t, s] of [['tUsuarios','usuarios'], ['tAjustes','ajustes']]) $(t).onclick = () => {
+  for (const [a, b] of [['tUsuarios','usuarios'], ['tAjustes','ajustes']]) { $(a).classList.toggle('activa', a === t); $(b).hidden = b !== s; }
+};
+intentar(async () => {
+  const {ajustes} = await pedir({accion:'leerAjustes'});
+  $('campos').innerHTML = Object.entries(TEXTOS).map(([k,t]) => `<label>${t}<input type="number" id="${k}" required></label>`).join('');
+  for (const k in TEXTOS) $(k).value = ajustes[k];
+  await cargar();
+})();
+</script>
+</body>
+</html>

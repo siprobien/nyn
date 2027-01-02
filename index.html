@@ -47,10 +47,10 @@ const aviso = t => $('aviso').textContent = t;
 const ver = f => ['fLogin','fCrear','fPin'].forEach(id => $(id).hidden = id !== f);
 let sesion = leerSesion(), nueva = null, fallos = 0, olvido = false;
 const cifrar = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).join('.');
-function entrar() { localStorage.setItem('abierto', Date.now()); location.replace('acuses.html'); }
+function entrar() { localStorage.setItem('abierto', Date.now()); location.replace('folios.html'); }
 
-const reciente = Date.now() - localStorage.getItem('abierto') < 8 * 3600000;
-if (sesion?.pin && reciente && !location.search.includes('login')) location.replace('acuses.html');
+const reciente = desbloqueado();
+if (sesion?.pin && reciente && !location.search.includes('login')) location.replace('folios.html');
 else if (sesion?.pin && !location.search.includes('login')) { $('saludo').textContent = 'Hola, ' + sesion.usuario.nombre; ver('fPin'); }
 else ver('fLogin');
 $('otro').onclick = () => { olvido = true; aviso(''); ver('fLogin'); };
@@ -62,6 +62,7 @@ $('fLogin').onsubmit = async e => {
   try {
     const r = await api({accion:'login', correo: $('correo').value, password: $('password').value});
     if (!r.ok) return aviso(r.error);
+    if (r.ajustes) recordarAjustes(r.ajustes);
     nueva = {token: r.token, expira: r.expira, usuario: r.usuario};
     if (sesion?.usuario.id !== r.usuario.id) localStorage.setItem('municipio', r.usuario.municipio || '');
     $('password').value = '';

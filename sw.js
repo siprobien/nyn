@@ -1,6 +1,6 @@
 // Guarda la aplicación en el teléfono para abrirla sin internet
-const CACHE = 'acuses-v9';
-const ARCHIVOS = ['./', 'index.html', 'acuses.html', 'config.js', 'envio.js', ...[
+const CACHE = 'acuses-v10';
+const ARCHIVOS = ['./', 'index.html', 'acuses.html', 'folios.html', 'administracion.html', 'config.js', 'envio.js', ...[
   'html5-qrcode.min.js', 'qrcode.min.js', 'tesseract.min.js', 'worker.min.js',
   'tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js', 'eng.traineddata.gz'
 ].map(a => 'librerias/' + a)];
