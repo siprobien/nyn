@@ -5,7 +5,7 @@
 <script src="config.js"></script>
 <script>if (!leerSesion() || !sessionStorage.getItem('abierto')) location.replace('index.html');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>REGISTRO DE ACUSES</title>
+<title>REGISTRO DE FOLIOS</title>
 <style>
 :root{--fondo:#eef3f2;--papel:#fff;--tinta:#17302d;--linea:#b9cac6;--tutor:#1f5c73;--nino:#a3346b}
 *{box-sizing:border-box}
@@ -85,7 +85,6 @@ header h1{margin:8px 0}
 #pestanas button{text-transform:uppercase}
 #pestanas button.activa{background:#960018;border-color:#960018;color:#fff}
 #ficha-tutor{border-top-color:#960018}
-#camFolio:not(.usado){background:transparent;color:var(--tinta)}
 #estado{flex:1 0 100%;margin:0;font-size:.8rem;font-weight:700}
 #aviso.reposo{background:var(--papel);box-shadow:none}
 #aviso:empty::before{content:none}
@@ -93,19 +92,23 @@ header h1{margin:8px 0}
 .consultas{display:flex;justify-content:flex-end;gap:8px;border-bottom:2px solid var(--tinta);padding-top:16px;margin-bottom:10px}
 #filtroActivo{font-weight:700}
 #filtroActivo:empty{display:none}
+.folio label,fieldset>label,select,.barra button,#inicio{text-transform:uppercase}
+#camFolio:not(.usado),.escanear:not(.usado){background:#000;border-color:#000;color:#ff0}
+.escanear:not(.usado){color:#ffa500}
+#pestanas button:last-child{font-size:1.6rem;font-weight:700;min-width:52px}
+.opciones button.activa{background:var(--papel);color:var(--tinta);border:2px solid #0a5596}
 </style>
 </head>
 <body>
 <main>
-<header><h1>REGISTRO DE ACUSES</h1><time id="inicio"></time></header>
-<p>Escanea el QR de la CURP de cada persona. Puedes usar la cámara, una foto o un lector USB.</p>
+<header><h1>REGISTRO DE FOLIOS</h1><time id="inicio"></time></header>
 <section class="folio">
   <label>Municipio de captura<select id="municipio"><option value="">Elige el municipio</option><option>Acaponeta</option><option>Ahuacatlán</option><option>Amatlán de Cañas</option><option>Bahía de Banderas</option><option>Compostela</option><option>Del Nayar</option><option>Huajicori</option><option>Ixtlán del Río</option><option>Jala</option><option>La Yesca</option><option>Rosamorada</option><option>Ruíz</option><option>San Blas</option><option>San Pedro Lagunillas</option><option>Santa María del Oro</option><option>Santiago Ixcuintla</option><option>Tecuala</option><option>Tepic</option><option>Tuxpan</option><option>Xalisco</option></select></label>
   <div data-grupo>
   <div class="opciones"><button type="button" data-op="0" class="activa">ESCANEAR FOLIO</button><button type="button" data-op="1">SUBIR FOLIO</button></div>
   <label for="folio">Folio</label>
   <input id="folio" autocapitalize="characters" autocomplete="off" placeholder="Escríbelo o toma una foto">
-  <div data-panel="0" class="acciones"><button type="button" class="principal" id="camFolio">Escanear folio con cámara</button></div>
+  <div data-panel="0" class="acciones"><button type="button" class="principal" id="camFolio">ESCANEAR FOLIO</button></div>
   <div data-panel="1" hidden><label class="boton">Elegir foto del folio<input type="file" id="fotoFolio" accept="image/*" hidden></label></div>
   </div>
   <img id="vista" alt="Foto del folio" hidden>
@@ -116,7 +119,7 @@ header h1{margin:8px 0}
 <div class="acciones barra">
   <p id="aviso" role="status"></p>
   <button class="principal" id="guardar">Guardar registro</button>
-  <button id="limpiar">Limpiar formulario</button>
+  <button id="limpiar">Limpiar captura</button>
   <button type="button" id="sesion" aria-label="Estado de la sesión: pendiente">🔒</button>
 </div>
 <div class="consultas"><button type="button" id="btnFiltro">🔍 FILTRO</button><button type="button" id="btnResumen">📋 RESUMEN</button></div>
@@ -255,7 +258,7 @@ function pintarPestanas() {
     if (p === activa) b.className = 'activa';
     $('pestanas').append(b);
   });
-  $('pestanas').append(boton('+ Menor', () => { const p = 'm' + (++serie); crear(p); mostrar(p); inferir(); }));
+  $('pestanas').append(boton('+', () => { const p = 'm' + (++serie); crear(p); mostrar(p); inferir(); }));
 }
 function crear(p) {
   const tutor = p === 'tutor';
@@ -268,10 +271,10 @@ function crear(p) {
     <label>Parentesco<select id="${p}-par" ${tutor ? 'disabled' : ''}>${opciones}</select></label>
     ${tutor ? '' : `<input id="${p}-otro" placeholder="Escribe el parentesco" aria-label="Otro parentesco" hidden>`}
     <div data-grupo>
-    <div class="opciones"><button type="button" data-op="0" class="activa">ESCANEAR</button><button type="button" data-op="1">SUBIR FOTO</button><button type="button" data-op="2">LECTOR USB</button></div>
-    <div data-panel="0" class="acciones"><button type="button" id="${p}-cam">Escanear con cámara</button></div>
+    <div class="opciones"><button type="button" data-op="0" class="activa">ESCANEAR</button><button type="button" data-op="1">SUBIR FOTO</button></div>
+    <div data-panel="0" class="acciones"><button type="button" id="${p}-cam" class="escanear">ESCANEAR ${tutor ? 'RESPONSABLE' : 'MENOR'}</button></div>
     <div data-panel="1" hidden><label class="boton">Elegir foto del QR<input type="file" accept="image/*" id="${p}-foto" hidden></label></div>
-    <div data-panel="2" hidden><label>Lector USB o texto del QR (termina con Enter)<input id="${p}-qr" autocomplete="off"></label></div>
+    <input type="hidden" id="${p}-qr">
     </div>
     <details id="${p}-datos"><summary>Ver y editar datos</summary>
     ${CAMPOS.map(([k,t]) => `<label>${t}<input id="${p}-${k}" autocomplete="off"></label>`).join('')}
@@ -285,7 +288,6 @@ function crear(p) {
   $(`ficha-${p}`).addEventListener('input', e => {
     if (/-(paterno|materno|nombres|sexo|nacimiento|curp)$/.test(e.target.id)) inferir();
   });
-  $(`${p}-qr`).onkeydown = e => { if (e.key === 'Enter') leer(p, e.target.value); };
   $(`${p}-cam`).onclick = e => { e.target.classList.add('usado'); escanear(p); };
   $(`${p}-foto`).onchange = async e => {
     const i = e.target, foto = i.files[0];
