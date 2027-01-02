@@ -70,7 +70,7 @@ async function acceder(nuevaClave) {
     if (!r.ok) return aviso(r.error);
     if (r.ajustes) recordarAjustes(r.ajustes);
     nueva = {token: r.token, expira: r.expira, usuario: r.usuario};
-    if (sesion?.usuario.id !== r.usuario.id) localStorage.setItem('municipio', r.usuario.municipio || '');
+    if (sesion?.usuario.id !== r.usuario.id) localStorage.removeItem('municipio');
     $('password').value = '';
     // Mismo usuario que ya tiene NIP en este teléfono: no se crea otro
     if (!olvido && sesion?.pin && sesion.usuario.id === r.usuario.id) { guardarSesion({...nueva, pin: sesion.pin}); return entrar(); }

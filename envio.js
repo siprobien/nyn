@@ -103,8 +103,6 @@ $('btnResumen').onclick = () => {
   $('dlgResumen').showModal();
 };
 $('rCerrar').onclick = () => $('dlgResumen').close();
-const propio = [...$('municipio').options].find(o => o.text.toUpperCase() === String(sesion.usuario.municipio).trim().toUpperCase());
-if (!$('municipio').value && propio) $('municipio').value = propio.value;
 // Del teléfono se quitan las pruebas y lo ya enviado de días anteriores
 registros = registros.filter(r => r.envio === 'PENDIENTE' || (r.id_usuario && dia(r.fecha_captura) === dia(new Date())));
 // Los registros de prueba anteriores no tienen usuario: nunca se envían
