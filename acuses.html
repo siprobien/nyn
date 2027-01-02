@@ -101,6 +101,9 @@ fieldset .acciones>.escanear{flex:0 0 auto}
 #pestanas button:last-child{font-size:1.6rem;font-weight:700;min-width:52px}
 .opciones button.activa{background:var(--papel);color:var(--tinta);border:2px solid #0a5596}
 summary,.folio p{text-transform:uppercase}
+.fila{display:flex;gap:8px;align-items:flex-end}
+.fila label{flex:1;min-width:0;text-transform:uppercase}
+.fila button{flex:0 1 auto;font-size:.8rem;padding:6px 8px}
 </style>
 </head>
 <body>
@@ -270,11 +273,11 @@ function crear(p) {
   const tutor = p === 'tutor';
   PERSONAS[p] = tutor ? 'Responsable' : 'Menor';
   crudo[p] = '';
-  const opciones = tutor ? '<option value="">Se define con el menor</option><option>Madre</option><option>Padre</option><option>Tutor</option>'
+  const opciones = tutor ? '<option value="">Por definir</option><option>Madre</option><option>Padre</option><option>Tutor</option>'
     : '<option value="">Elige parentesco</option>' + PARIENTES.map(x => `<option value="${x[0]}">${x[0]}</option>`).join('');
   $('par').insertAdjacentHTML('beforeend', `
   <fieldset id="ficha-${p}" style="--c:var(--${tutor ? 'tutor' : 'nino'})">
-    <label>Parentesco<select id="${p}-par" ${tutor ? 'disabled' : ''}>${opciones}</select></label>
+    <div class="fila"><label>Parentesco<select id="${p}-par" ${tutor ? 'disabled' : ''}>${opciones}</select></label><button type="button" id="${p}-quitar">QUITAR ${tutor ? 'RESPONSABLE' : 'ESTE MENOR'}</button></div>
     ${tutor ? '' : `<input id="${p}-otro" placeholder="Escribe el parentesco" aria-label="Otro parentesco" hidden>`}
     <div data-grupo>
     <div class="opciones"><button type="button" data-op="0" class="activa">ESCANEAR</button><button type="button" data-op="1">SUBIR FOTO</button></div>
@@ -285,7 +288,6 @@ function crear(p) {
     <details id="${p}-datos"><summary>Ver y editar datos</summary>
     ${CAMPOS.map(([k,t]) => `<label>${t}<input id="${p}-${k}" autocomplete="off"></label>`).join('')}
     </details>
-    ${tutor ? '' : `<div class="acciones"><button type="button" id="${p}-quitar">Quitar este menor</button></div>`}
   </fieldset>`);
   if (!tutor) {
     $(`${p}-par`).onchange = e => { e.target.dataset.manual = '1'; inferir(); };
@@ -302,6 +304,15 @@ function crear(p) {
     try { leer(p, await new Html5Qrcode('oculto').scanFile(foto, false)); }
     catch(err) { aviso('No se encontró un QR en la foto. Toma otra más cercana y con buena luz.'); }
     i.value = '';
+  };
+  if (tutor) $(`${p}-quitar`).onclick = async () => {
+    if (crudo[p] && !await preguntar('¿Quitar al responsable?')) return;
+    crudo[p] = '';
+    const ficha = $(`ficha-${p}`);
+    ficha.querySelectorAll('input').forEach(i => i.value = '');
+    ficha.querySelectorAll('.usado').forEach(x => x.classList.remove('usado'));
+    ficha.querySelector('details').open = false;
+    inferir(); marcar(); aviso('');
   };
   if (!tutor) $(`${p}-quitar`).onclick = async () => {
     if (crudo[p] && !await preguntar('¿Quitar a este menor?')) return;
